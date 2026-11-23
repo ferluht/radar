@@ -1,0 +1,117 @@
+// RADAR web: the same convolution reverb in the browser (Web Audio ConvolverNode) + the engineering plate on canvas.
+const FILES = ['ir/dubna.wav', 'ir/narofominsk.wav'];
+const NAMES = ['Дубна', 'Наро-Фоминск'];
+const $ = (id) => document.getElementById(id);
+const canvas = $('c'), g = canvas.getContext('2d');
+let which = 1;                                   // 0 = Dubna, 1 = Naro-Fominsk
+try { const v = new URLSearchParams(location.search).get('ir') ?? localStorage.getItem('radar-ir'); if (v === '0' || v === '1') which = +v; } catch (e) {}
+
+// ------------------------------------------------------------------ audio
+const AC = window.AudioContext || window.webkitAudioContext;
+const ac = new AC({ latencyHint: 'interactive' });
+const input = ac.createGain();                   // everything that is played into the reverb goes through here
+const analyser = ac.createAnalyser(); analyser.fftSize = 1024;
+input.connect(analyser);
+const master = ac.createGain(); master.connect(ac.destination);
+const conv = [ac.createConvolver(), ac.createConvolver()], mix = [ac.createGain(), ac.createGain()];
+for (let i = 0; i < 2; i++) { conv[i].normalize = false; input.connect(conv[i]); conv[i].connect(mix[i]); mix[i].connect(master); mix[i].gain.value = 0; }
+const norm = [1, 1];
+let loaded = false;
+
+(async () => {
+  try {
+    for (let i = 0; i < 2; i++) {
+      const buf = await ac.decodeAudioData(await (await fetch(FILES[i])).arrayBuffer());
+      let e = 0;                                  // unit L2 energy per channel: both impulses equally loud, wet RMS ~ input RMS
+      for (let c = 0; c < buf.numberOfChannels; c++) { const d = buf.getChannelData(c); for (let k = 0; k < d.length; k++) e += d[k] * d[k]; }
+      e /= buf.numberOfChannels; norm[i] = e > 1e-20 ? 1 / Math.sqrt(e) : 1;
+      conv[i].buffer = buf;
+    }
+    loaded = true; applyIR(true); document.body.dataset.norm = norm.map((v) => v.toFixed(2)).join(',');
+  } catch (err) { $('note').textContent = 'Не удалось загрузить импульсы: ' + err; }
+})();
+
+function applyIR(now) {
+  for (let i = 0; i < 2; i++) {
+    const v = i === which ? norm[i] : 0;
+    if (now) mix[i].gain.value = v; else mix[i].gain.setTargetAtTime(v, ac.currentTime, 0.04);   // crossfade between the two impulses
+  }
+}
+function setIR(i) { which = i; try { localStorage.setItem('radar-ir', String(i)); } catch (e) {} if (loaded) applyIR(false); cachePlate(); }
+
+let micStream = null, micNode = null;
+$('mic').onclick = async () => {
+  await ac.resume();
+  if (micNode) {                                  // switch off
+    micNode.disconnect(); micStream.getTracks().forEach((t) => t.stop()); micNode = micStream = null;
+    $('mic').textContent = 'Включить микрофон'; $('mic').classList.remove('on'); return;
+  }
+  try {
+    micStream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false } });
+    micNode = ac.createMediaStreamSource(micStream); micNode.connect(input);
+    $('mic').textContent = 'Выключить микрофон'; $('mic').classList.add('on');
+  } catch (err) { $('note').textContent = 'Нет доступа к микрофону: ' + err.message + '. Нужен https и разрешение в браузере.'; }
+};
+$('click').onclick = async () => {                // a short noise burst: hear the room without a microphone
+  await ac.resume();
+  const n = Math.round(ac.sampleRate * 0.004), b = ac.createBuffer(1, n, ac.sampleRate), d = b.getChannelData(0);
+  for (let i = 0; i < n; i++) d[i] = (Math.random() * 2 - 1) * 0.6 * (1 - i / n);
+  const s = ac.createBufferSource(); s.buffer = b; s.connect(input); s.start();
+};
+
+// ------------------------------------------------------------------ picture
+const plateCv = document.createElement('canvas'), pg = plateCv.getContext('2d');
+let K = 1;                                        // canvas pixels per logical plate unit
+function layout() {
+  const dpr = window.devicePixelRatio || 1;
+  const cssW = Math.max(280, Math.min(window.innerWidth - 20, (window.innerHeight - 90) * PLATE_W / PLATE_H, 1100));
+  canvas.style.width = cssW + 'px'; canvas.style.height = cssW * PLATE_H / PLATE_W + 'px';
+  canvas.width = Math.round(cssW * dpr); canvas.height = Math.round(cssW * dpr * PLATE_H / PLATE_W);
+  K = canvas.width / PLATE_W; cachePlate();
+}
+function cachePlate() {
+  plateCv.width = canvas.width; plateCv.height = canvas.height;
+  pg.setTransform(K, 0, 0, K, 0, 0); drawPlate(pg, which);
+}
+window.addEventListener('resize', layout);
+
+const rings = Array.from({ length: 6 }, () => ({ alive: false, r: 0, life: 0 })); let ringCd = 0;
+const buf = new Float32Array(1024);
+const nameRect = [null, null];
+
+function frame() {
+  analyser.getFloatTimeDomainData(buf);
+  let pk = 0; for (let i = 0; i < buf.length; i++) pk = Math.max(pk, Math.abs(buf[i]));
+  const D = plateInfo(which);
+  if (ringCd > 0) ringCd--;
+  if (pk > 0.04 && ringCd === 0) { const r = rings.find((q) => !q.alive); if (r) { r.alive = true; r.r = D.r + 6; r.life = 1; ringCd = 20; } }
+  for (const r of rings) if (r.alive) { r.r += 1; r.life -= 1 / 90; if (r.life <= 0 || r.r > 200) r.alive = false; }
+
+  g.setTransform(1, 0, 0, 1, 0, 0); g.drawImage(plateCv, 0, 0);
+  g.setTransform(K, 0, 0, K, 0, 0);
+  g.save(); g.beginPath(); g.rect(22, 56, PLATE_W - 44, D.gy - 56); g.clip();           // sound rings, dashed, above the ground only
+  g.lineWidth = 1.1; g.setLineDash([6, 4]);
+  for (const r of rings) if (r.alive) { g.strokeStyle = `rgba(29,27,24,${r.life * 0.7})`; g.beginPath(); g.arc(D.cx, D.cy, r.r, 0, 2 * Math.PI); g.stroke(); }
+  g.restore(); g.setLineDash([]);
+
+  // selector, top left
+  let x = 16; g.font = `bold 19px ${FONT}`; g.textAlign = 'left';
+  for (let i = 0; i < 2; i++) {
+    const w = g.measureText(NAMES[i]).width + 6;
+    nameRect[i] = [x - 4, 8, w + 8, 28];
+    g.fillStyle = i === which ? INK : PALE; g.fillText(NAMES[i], x, 28);
+    if (i === which) {
+      g.fillRect(x, 32, w, 1.4);
+      const cx = x + w + 10, cy = 21; g.fillStyle = '#c8372d'; g.beginPath();
+      for (let k = 0; k < 10; k++) { const a = -Math.PI / 2 + k * Math.PI / 5, rr = k % 2 ? 3.6 : 7; g[k ? 'lineTo' : 'moveTo'](cx + rr * Math.cos(a), cy + rr * Math.sin(a)); }
+      g.closePath(); g.fill();
+    }
+    x += w + 34;
+  }
+  requestAnimationFrame(frame);
+}
+function hit(e) { const r = canvas.getBoundingClientRect(), x = (e.clientX - r.left) / r.width * PLATE_W, y = (e.clientY - r.top) / r.height * PLATE_H; for (let i = 0; i < 2; i++) { const q = nameRect[i]; if (q && x >= q[0] && x <= q[0] + q[2] && y >= q[1] && y <= q[1] + q[3]) return i; } return -1; }
+canvas.addEventListener('pointerdown', (e) => { const i = hit(e); if (i >= 0 && i !== which) setIR(i); });
+canvas.addEventListener('pointermove', (e) => { canvas.style.cursor = hit(e) >= 0 ? 'pointer' : 'default'; });
+
+document.fonts.ready.then(() => { layout(); requestAnimationFrame(frame); });

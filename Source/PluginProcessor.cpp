@@ -10,7 +10,6 @@ APVTS::ParameterLayout VerbProcessor::makeLayout()
     std::vector<std::unique_ptr<RangedAudioParameter>> p;
     p.push_back (std::make_unique<AudioParameterChoice> (ParameterID { "ir", 1 }, "Impulse",
                  StringArray { "Dubna", "Naro-Fominsk" }, 0));
-    p.push_back (std::make_unique<AudioParameterFloat> (ParameterID { "mix", 1 },   "Mix",       NormalisableRange<float> (0.f, 1.f), 1.0f));
     return { p.begin(), p.end() };
 }
 
@@ -19,7 +18,7 @@ VerbProcessor::VerbProcessor()
                                        .withOutput ("Output", juce::AudioChannelSet::stereo(), true)),
       apvts (*this, nullptr, "STATE", makeLayout())
 {
-    pIR = apvts.getRawParameterValue ("ir"); pMix = apvts.getRawParameterValue ("mix");
+    pIR = apvts.getRawParameterValue ("ir");
 
     juce::AudioFormatManager fm; fm.registerBasicFormats();
     const void* datas[2] { BinaryData::impulse_dubna_wav, BinaryData::impulse_narofominsk_wav };
@@ -82,7 +81,6 @@ void VerbProcessor::prepareToPlay (double sr, int block)
     sampleRate = sr;
     juce::dsp::ProcessSpec spec { sr, (juce::uint32) block, 2 };
     conv.prepare (spec);
-    mixer.prepare (spec); mixer.setMixingRule (juce::dsp::DryWetMixingRule::balanced);
 }
 
 void VerbProcessor::processBlock (juce::AudioBuffer<float>& buf, juce::MidiBuffer&)
@@ -93,12 +91,9 @@ void VerbProcessor::processBlock (juce::AudioBuffer<float>& buf, juce::MidiBuffe
     juce::dsp::ProcessContextReplacing<float> ctx (block);
 
     inLevel = buf.getMagnitude (0, n);
-    mixer.setWetMixProportion (*pMix);
-    mixer.pushDrySamples (block);
 
     conv.process (ctx);
     wetLevel = buf.getMagnitude (0, n);
-    mixer.mixWetSamples (block);
 }
 
 void VerbProcessor::getStateInformation (juce::MemoryBlock& d)

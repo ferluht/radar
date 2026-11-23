@@ -48,10 +48,9 @@ private:
     double irRate = 48000.0;
 
     juce::dsp::Convolution conv { juce::dsp::Convolution::NonUniform { 512 } };
-    juce::dsp::DryWetMixer<float> mixer;
     double sampleRate = 48000.0;
 
-    std::atomic<float>* pIR; std::atomic<float>* pMix;
+    std::atomic<float>* pIR;
 
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (VerbProcessor)
 };

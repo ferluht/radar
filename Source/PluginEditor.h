@@ -2,17 +2,11 @@
 #include "PluginProcessor.h"
 #include "Canvas.h"
 
-class BlueprintLnF : public juce::LookAndFeel_V4
-{
-public:
-    void drawRotarySlider (juce::Graphics&, int x, int y, int w, int h, float pos, float a0, float a1, juce::Slider&) override;
-};
-
 class VerbEditor : public juce::AudioProcessorEditor, private juce::Timer
 {
 public:
     explicit VerbEditor (VerbProcessor&);
-    ~VerbEditor() override { setLookAndFeel (nullptr); }
+    ~VerbEditor() override = default;
     void paint (juce::Graphics&) override;
     void resized() override;
     void mouseDown (const juce::MouseEvent&) override;
@@ -26,11 +20,8 @@ private:
     static constexpr int kW = 320, kH = 176, kScale = 2, kStrip = 0;
 
     VerbProcessor& proc;
-    BlueprintLnF lnf;
     Canvas cv { kW, kH };
 
-    struct Knob { juce::Slider s; std::unique_ptr<juce::AudioProcessorValueTreeState::SliderAttachment> att; juce::String name; };
-    Knob knobs[1];
 
     // animation state (frame counted, like on the device)
     int cloud_frame = 0, ring_cd = 0, door_open = 0;

@@ -156,40 +156,13 @@ void soldier(Canvas * s, int x, int y, int dir, int step, uint32_t ink, uint32_t
 }
 }
 
-void BlueprintLnF::drawRotarySlider (Graphics& g, int x, int y, int w, int h, float pos, float a0, float a1, juce::Slider&)
-{
-    auto b = Rectangle<float> ((float) x, (float) y, (float) w, (float) h).reduced (3.f);
-    const float r = juce::jmin (b.getWidth(), b.getHeight()) * 0.5f;
-    const auto c = b.getCentre();
-    const float ang = a0 + pos * (a1 - a0);
-    g.setColour (Colour (196, 224, 247)); g.drawEllipse (c.x - r, c.y - r, 2 * r, 2 * r, 1.2f);
-    g.setColour (Colour (206, 54, 46));
-    g.drawLine (c.x + std::sin (ang) * r * 0.35f, c.y - std::cos (ang) * r * 0.35f, c.x + std::sin (ang) * r, c.y - std::cos (ang) * r, 1.8f);
-}
-
 VerbEditor::VerbEditor (VerbProcessor& p) : AudioProcessorEditor (&p), proc (p)
 {
-    setLookAndFeel (&lnf);
     setSize (kW * kScale, kH * kScale + kStrip);
-    const char* ids[1]   = { "mix" };
-    const char* names[1] = { "MIX" };
-    for (int i = 0; i < 1; ++i)
-    {
-        auto& k = knobs[i]; k.name = names[i];
-        k.s.setSliderStyle (juce::Slider::RotaryHorizontalVerticalDrag);
-        k.s.setRotaryParameters (juce::MathConstants<float>::pi * 1.25f, juce::MathConstants<float>::pi * 2.75f, true);
-        k.s.setTextBoxStyle (juce::Slider::NoTextBox, false, 0, 0);
-        k.s.setPopupDisplayEnabled (true, true, this);
-        addAndMakeVisible (k.s);
-        k.att = std::make_unique<juce::AudioProcessorValueTreeState::SliderAttachment> (proc.apvts, ids[i], k.s);
-    }
     startTimerHz (30);
 }
 
-void VerbEditor::resized()
-{
-    knobs[0].s.setBounds (getWidth() - 36 - 14, 12, 36, 36);
-}
+void VerbEditor::resized() {}
 
 void VerbEditor::mouseDown (const juce::MouseEvent& e)
 {
@@ -229,25 +202,22 @@ void VerbEditor::paint (Graphics& g)
     // title: both names, the chosen one bright with a rule and the red star (as the name in RADAR)
     const char* nm[2] = { "ДУБНА", "НАРО-ФОМИНСК" };
     const float k = (float) kScale;
-    float x = 26.f * k;
-    g.setFont (mono (5.6f * k, true));
+    float x = 12.f * k;
+    g.setFont (mono (7.f * k, true));
     for (int i = 0; i < 2; ++i)
     {
         const int w = (int) juce::GlyphArrangement::getStringWidth (g.getCurrentFont(), U (nm[i])) + 4;
-        nameRect[i] = { (int) x - 4, (int) (28 * k) - 6, w + 8, 22 };
+        nameRect[i] = { (int) x - 4, (int) (8 * k) - 6, w + 8, 26 };
         g.setColour (i == which ? Colour (196, 224, 247) : Colour (84, 124, 168));
-        g.drawText (U (nm[i]), (int) x, (int) (28 * k) - 1, w, 14, juce::Justification::centredLeft);
+        g.drawText (U (nm[i]), (int) x, (int) (8 * k), w, 18, juce::Justification::centredLeft);
         if (i == which)
         {
-            g.fillRect (x, 28 * k + 16.f, (float) w, 1.f);
-            juce::Path star; star.addStar ({ x + (float) w + 9.f * k * 0.6f, 28.f * k + 7.f }, 5, 2.2f * k, 3.9f * k, -juce::MathConstants<float>::halfPi);
+            g.fillRect (x, 8 * k + 20.f, (float) w, 1.f);
+            juce::Path star; star.addStar ({ x + (float) w + 9.f * k * 0.6f, 8.f * k + 9.f }, 5, 2.4f * k, 4.2f * k, -juce::MathConstants<float>::halfPi);
             g.setColour (Colour (206, 54, 46)); g.fillPath (star);
         }
-        x += (float) w + 20.f * k;
+        x += (float) w + 30.f * k;
     }
-    g.setColour (Colour (84, 124, 168)); g.setFont (mono (9.f));
-    for (int i = 0; i < 1; ++i)
-        g.drawText (knobs[i].name, knobs[i].s.getBounds().withSizeKeepingCentre (80, 12).withY (knobs[i].s.getBottom() + 2), juce::Justification::centred);
 }
 
 void VerbEditor::drawPicture (int which)
@@ -285,7 +255,7 @@ void VerbEditor::drawPicture (int which)
     cloud_frame++;
     {
         struct Cl { float x0, speed, sc; int base, kind; };
-        static const Cl cl[5] = {{ 20.f, 0.10f, 1.00f, 88, 0}, {210.f, 0.07f, 0.75f, 72, 1}, {120.f, 0.05f, 0.60f, 62, 2}, {280.f, 0.12f, 1.15f, 100, 1}, {60.f, 0.04f, 0.50f, 18, 0}};
+        static const Cl cl[5] = {{ 20.f, 0.10f, 1.00f, 88, 0}, {210.f, 0.07f, 0.75f, 72, 1}, {120.f, 0.05f, 0.60f, 62, 2}, {280.f, 0.12f, 1.15f, 100, 1}, {60.f, 0.04f, 0.50f, 36, 0}};
         const uint32_t cloudCol = Canvas::lerpColor(bg, dim, 0.65f);
         for (const Cl & k : cl) {
             const float span = (float)W + 90.f * k.sc;
@@ -300,8 +270,8 @@ void VerbEditor::drawPicture (int which)
             if (--plane_cd <= 0) {
                 const uint32_t h = hsh(++plane_seed * 977u + (uint32_t)cloud_frame);
                 plane_type = (int)((h >> 16) & 1); plane_dir = ((h >> 17) & 1) ? 1 : -1;       // the high bits: the low ones barely change from one spawn to the next
-                plane_y = 8.f + (float)((h >> 18) % 36);                                       // any altitude 8..43; higher = smaller and slower
-                plane_sc = 0.7f + 0.3f * (plane_y - 8.f) / 35.f;
+                plane_y = 24.f + (float)((h >> 18) % 30);                                       // any altitude 8..43; higher = smaller and slower
+                plane_sc = 0.7f + 0.3f * (plane_y - 24.f) / 29.f;
                 plane_speed = (0.5f + (float)((h >> 21) % 35) / 100.f) * plane_sc;
                 plane_x = plane_dir > 0 ? -36.f : (float)W + 36.f; plane_alive = true;
             }

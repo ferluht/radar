@@ -23,7 +23,7 @@ juce_add_plugin(RADAR
   VST3_CATEGORIES Fx Reverb)
 
 target_sources(RADAR PRIVATE
-  Source/PluginProcessor.cpp Source/PluginEditor.cpp)
+  Source/PluginProcessor.cpp Source/PluginEditor.cpp Source/Plate.cpp)
 target_compile_definitions(RADAR PUBLIC
   JUCE_WEB_BROWSER=0 JUCE_USE_CURL=0 JUCE_VST3_CAN_REPLACE_VST2=0)
 target_link_libraries(RADAR PRIVATE IRData

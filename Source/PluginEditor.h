@@ -30,7 +30,7 @@ private:
     Canvas cv { kW, kH };
 
     struct Knob { juce::Slider s; std::unique_ptr<juce::AudioProcessorValueTreeState::SliderAttachment> att; juce::String name; };
-    Knob knobs[6];
+    Knob knobs[1];
 
     // animation state (frame counted, like on the device)
     int cloud_frame = 0, ring_cd = 0, door_open = 0;

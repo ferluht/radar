@@ -41,23 +41,17 @@ public:
 
 private:
     void timerCallback() override;
-    void rebuildIR (float decaySeconds);
+    void rebuildIR();
 
     juce::AudioBuffer<float> irOriginal[2];
     int loadedIR = -1;
     double irRate = 48000.0;
-    float loadedDecay = -1.f;
 
     juce::dsp::Convolution conv { juce::dsp::Convolution::NonUniform { 512 } };
-    juce::dsp::DelayLine<float, juce::dsp::DelayLineInterpolationTypes::Linear> predelay { 48000 };
-    juce::dsp::StateVariableTPTFilter<float> hp, lp;
     juce::dsp::DryWetMixer<float> mixer;
-    juce::AudioBuffer<float> wetCopy;
-    juce::SmoothedValue<float> widthSm;
     double sampleRate = 48000.0;
 
-    std::atomic<float>* pIR; std::atomic<float>* pMix; std::atomic<float>* pPre; std::atomic<float>* pDecay;
-    std::atomic<float>* pLow; std::atomic<float>* pHigh; std::atomic<float>* pWidth;
+    std::atomic<float>* pIR; std::atomic<float>* pMix;
 
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (VerbProcessor)
 };

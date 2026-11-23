@@ -171,9 +171,9 @@ VerbEditor::VerbEditor (VerbProcessor& p) : AudioProcessorEditor (&p), proc (p)
 {
     setLookAndFeel (&lnf);
     setSize (kW * kScale, kH * kScale + kStrip);
-    const char* ids[6]   = { "mix", "pre", "decay", "low", "high", "width" };
-    const char* names[6] = { "MIX", "PRE", "DECAY", "LOW", "HIGH", "WIDTH" };
-    for (int i = 0; i < 6; ++i)
+    const char* ids[1]   = { "mix" };
+    const char* names[1] = { "MIX" };
+    for (int i = 0; i < 1; ++i)
     {
         auto& k = knobs[i]; k.name = names[i];
         k.s.setSliderStyle (juce::Slider::RotaryHorizontalVerticalDrag);
@@ -188,9 +188,7 @@ VerbEditor::VerbEditor (VerbProcessor& p) : AudioProcessorEditor (&p), proc (p)
 
 void VerbEditor::resized()
 {
-    const int cw = getWidth() / 6;
-    for (int i = 0; i < 6; ++i)
-        knobs[i].s.setBounds (i * cw + (cw - 40) / 2, kH * kScale + 12, 40, 40);
+    knobs[0].s.setBounds ((getWidth() - 40) / 2, kH * kScale + 12, 40, 40);
 }
 
 void VerbEditor::mouseDown (const juce::MouseEvent& e)
@@ -231,7 +229,7 @@ void VerbEditor::paint (Graphics& g)
         x += (float) w + 52.f;
     }
     g.setColour (Colour (84, 124, 168)); g.setFont (mono (10.f));
-    for (int i = 0; i < 6; ++i)
+    for (int i = 0; i < 1; ++i)
         g.drawText (knobs[i].name, knobs[i].s.getBounds().withSizeKeepingCentre (80, 12).withY (knobs[i].s.getBottom() + 3), juce::Justification::centred);
 }
 
@@ -244,7 +242,7 @@ void VerbEditor::drawPicture (int which)
     const int W = kW, OFF = 32, HOR = 124 + OFF;
     int DOORX = 153, R = 40, CX = 160, RF = 100 + OFF, EY = RF - 10, RB = EY - 8, ERX = 31, ERY = 4, CUT = 25, CY = EY - CUT;
     const float spin = 0.26f;
-    float dec = (*proc.apvts.getRawParameterValue ("decay") - 0.3f) / 6.3f;
+    const float dec = 0.5f;
     if (! naro) { R = 52; CX = 168; CUT = R - 16; CY = HOR - CUT; }
 
     s->fillScreen (bg);

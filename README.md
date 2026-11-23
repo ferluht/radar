@@ -11,3 +11,9 @@ Build (macOS or Linux; needs CMake and a C++17 compiler, Xcode on macOS):
 
 Outputs are in `build/RADAR_artefacts/Release/`. macOS CI: `.github/workflows/build.yml`.
 JUCE is GPLv3 / commercial: check the license before distributing binaries.
+
+## Install (macOS)
+
+`installer/make_pkg.sh` builds and produces `RADAR-installer.pkg` (VST3 -> /Library/Audio/Plug-Ins/VST3, AU -> /Library/Audio/Plug-Ins/Components, optional app).
+Without an Apple Developer ID the pkg is unsigned: open it with right click -> Open (or System Settings -> Privacy & Security -> Open Anyway).
+For AU in Logic after installing: `killall -9 AudioComponentRegistrar`, restart the DAW.

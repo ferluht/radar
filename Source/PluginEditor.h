@@ -23,7 +23,7 @@ private:
     void drawSphereDubna (int HOR);
     void drawBuilding (int HOR);
 
-    static constexpr int kW = 320, kH = 176, kScale = 2, kStrip = 64;
+    static constexpr int kW = 320, kH = 176, kScale = 2, kStrip = 0;
 
     VerbProcessor& proc;
     BlueprintLnF lnf;

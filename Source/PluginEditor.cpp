@@ -188,7 +188,7 @@ VerbEditor::VerbEditor (VerbProcessor& p) : AudioProcessorEditor (&p), proc (p)
 
 void VerbEditor::resized()
 {
-    knobs[0].s.setBounds ((getWidth() - 36) / 2, kH * kScale + 8, 36, 36);
+    knobs[0].s.setBounds (getWidth() - 36 - 14, 12, 36, 36);
 }
 
 void VerbEditor::mouseDown (const juce::MouseEvent& e)

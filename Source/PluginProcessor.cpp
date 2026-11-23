@@ -10,7 +10,7 @@ APVTS::ParameterLayout VerbProcessor::makeLayout()
     std::vector<std::unique_ptr<RangedAudioParameter>> p;
     p.push_back (std::make_unique<AudioParameterChoice> (ParameterID { "ir", 1 }, "Impulse",
                  StringArray { "Dubna", "Naro-Fominsk" }, 0));
-    p.push_back (std::make_unique<AudioParameterFloat> (ParameterID { "mix", 1 },   "Mix",       NormalisableRange<float> (0.f, 1.f), 0.35f));
+    p.push_back (std::make_unique<AudioParameterFloat> (ParameterID { "mix", 1 },   "Mix",       NormalisableRange<float> (0.f, 1.f), 1.0f));
     return { p.begin(), p.end() };
 }
 

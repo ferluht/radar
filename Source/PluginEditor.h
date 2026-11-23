@@ -23,7 +23,7 @@ private:
     void drawSphereDubna (int HOR);
     void drawBuilding (int HOR);
 
-    static constexpr int kW = 320, kH = 176, kScale = 3, kStrip = 78;
+    static constexpr int kW = 320, kH = 176, kScale = 2, kStrip = 64;
 
     VerbProcessor& proc;
     BlueprintLnF lnf;
@@ -40,7 +40,8 @@ private:
     struct Soldier { bool alive = false; float x = 0; int t = 0; } sol[3];
 
     juce::Rectangle<int> nameRect[2];
-    juce::Image shown;
+    juce::Image up;   // canvas upscaled by an integer to the real pixel size of the screen (crisp on Retina too)
+    int upFactor = 0;
 
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (VerbEditor)
 };

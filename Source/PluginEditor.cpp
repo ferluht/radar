@@ -188,7 +188,7 @@ VerbEditor::VerbEditor (VerbProcessor& p) : AudioProcessorEditor (&p), proc (p)
 
 void VerbEditor::resized()
 {
-    knobs[0].s.setBounds ((getWidth() - 40) / 2, kH * kScale + 12, 40, 40);
+    knobs[0].s.setBounds ((getWidth() - 36) / 2, kH * kScale + 8, 36, 36);
 }
 
 void VerbEditor::mouseDown (const juce::MouseEvent& e)
@@ -207,30 +207,47 @@ void VerbEditor::timerCallback()
 void VerbEditor::paint (Graphics& g)
 {
     g.fillAll (Colour (10, 28, 58));
+
+    // nearest-neighbour upscale by an integer that makes one canvas pixel an exact block of real screen pixels
+    float ds = 1.f;
+    if (auto* d = juce::Desktop::getInstance().getDisplays().getDisplayForRect (getScreenBounds())) ds = (float) d->scale;
+    const int f = juce::jmax (1, juce::roundToInt (ds * kScale));
+    if (f != upFactor || ! up.isValid()) { up = juce::Image (juce::Image::ARGB, kW * f, kH * f, false); upFactor = f; }
+    {
+        juce::Image::BitmapData src (cv.img, juce::Image::BitmapData::readOnly), dst (up, juce::Image::BitmapData::writeOnly);
+        for (int y = 0; y < kH * f; ++y)
+        {
+            auto* sp = (const uint32_t*) src.getLinePointer (y / f);
+            auto* dp = (uint32_t*) dst.getLinePointer (y);
+            for (int x = 0; x < kW * f; ++x) dp[x] = sp[x / f];
+        }
+    }
     g.setImageResamplingQuality (Graphics::lowResamplingQuality);
-    g.drawImage (cv.img, 0, 0, kW * kScale, kH * kScale, 0, 0, kW, kH);
+    g.drawImage (up, 0, 0, kW * kScale, kH * kScale, 0, 0, up.getWidth(), up.getHeight());
+
     const int which = proc.currentIR();
     // title: both names, the chosen one bright with a rule and the red star (as the name in RADAR)
     const char* nm[2] = { "ДУБНА", "НАРО-ФОМИНСК" };
-    float x = 26.f * kScale;
-    g.setFont (mono (13.f, true));
+    const float k = (float) kScale;
+    float x = 26.f * k;
+    g.setFont (mono (5.6f * k, true));
     for (int i = 0; i < 2; ++i)
     {
-        const int w = (int) (juce::GlyphArrangement::getStringWidth (g.getCurrentFont(), U (nm[i]))) + 6;
-        nameRect[i] = { (int) x - 3, 28 * kScale - 6, w + 6, 20 };
+        const int w = (int) juce::GlyphArrangement::getStringWidth (g.getCurrentFont(), U (nm[i])) + 4;
+        nameRect[i] = { (int) x - 4, (int) (28 * k) - 6, w + 8, 22 };
         g.setColour (i == which ? Colour (196, 224, 247) : Colour (84, 124, 168));
-        g.drawText (U (nm[i]), (int) x, 28 * kScale, w, 16, juce::Justification::centredLeft);
+        g.drawText (U (nm[i]), (int) x, (int) (28 * k) - 1, w, 14, juce::Justification::centredLeft);
         if (i == which)
         {
-            g.drawHorizontalLine (28 * kScale + 20, x, x + (float) w);
-            juce::Path star; star.addStar ({ x + (float) w + 18.f, 28.f * kScale + 8.f }, 5, 4.f * 1.6f, 7.f * 1.6f, -juce::MathConstants<float>::halfPi);
+            g.fillRect (x, 28 * k + 16.f, (float) w, 1.f);
+            juce::Path star; star.addStar ({ x + (float) w + 9.f * k * 0.6f, 28.f * k + 7.f }, 5, 2.2f * k, 3.9f * k, -juce::MathConstants<float>::halfPi);
             g.setColour (Colour (206, 54, 46)); g.fillPath (star);
         }
-        x += (float) w + 52.f;
+        x += (float) w + 20.f * k;
     }
-    g.setColour (Colour (84, 124, 168)); g.setFont (mono (10.f));
+    g.setColour (Colour (84, 124, 168)); g.setFont (mono (9.f));
     for (int i = 0; i < 1; ++i)
-        g.drawText (knobs[i].name, knobs[i].s.getBounds().withSizeKeepingCentre (80, 12).withY (knobs[i].s.getBottom() + 3), juce::Justification::centred);
+        g.drawText (knobs[i].name, knobs[i].s.getBounds().withSizeKeepingCentre (80, 12).withY (knobs[i].s.getBottom() + 2), juce::Justification::centred);
 }
 
 void VerbEditor::drawPicture (int which)

@@ -109,12 +109,18 @@ function frame() {
   g.restore(); g.setLineDash([]);
 
   // header, top centre: the name with the red star, and under it the two sites, the chosen one underlined
-  const mid = PW / 2; g.textAlign = 'left'; g.fillStyle = INK; g.font = `bold 25px ${FONT}`;
-  const tw = g.measureText('RADAR').width, gx = mid - (tw + 28) / 2;
-  g.fillText('RADAR', gx, 25);
-  { const cx = gx + tw + 17, cy = 17; g.fillStyle = '#c8372d'; g.beginPath();
-    for (let k = 0; k < 10; k++) { const an = -Math.PI / 2 + k * Math.PI / 5, rr = k % 2 ? 4 : 8.5; g[k ? 'lineTo' : 'moveTo'](cx + rr * Math.cos(an), cy + rr * Math.sin(an)); }
-    g.closePath(); g.fill(); }
+  const mid = PW / 2;
+  { // page title: top centre of the window, in screen pixels
+    const dp = canvas.width / window.innerWidth, fs = (mobile ? 30 : 36) * dp;
+    g.setTransform(1, 0, 0, 1, 0, 0); g.textAlign = 'left'; g.fillStyle = INK; g.font = `bold ${fs}px ${FONT}`;
+    const tw = g.measureText('RADAR').width, sw = fs * 0.75, gx = (canvas.width - tw - sw) / 2, by = 14 * dp + fs * 0.8;
+    g.fillText('RADAR', gx, by);
+    const cx = gx + tw + fs * 0.45, cy = by - fs * 0.33; g.fillStyle = '#c8372d'; g.beginPath();
+    for (let k = 0; k < 10; k++) { const an = -Math.PI / 2 + k * Math.PI / 5, rr = (k % 2 ? 0.17 : 0.34) * fs; g[k ? 'lineTo' : 'moveTo'](cx + rr * Math.cos(an), cy + rr * Math.sin(an)); }
+    g.closePath(); g.fill();
+    g.setTransform(K, 0, 0, K, OX, OY);
+  }
+  g.textAlign = 'left';
   g.font = `bold 15px ${FONT}`;
   const ws = NAMES.map((n) => g.measureText(n).width), gap = 26; let x = mid - (ws[0] + ws[1] + gap) / 2;
   for (let i = 0; i < 2; i++) {

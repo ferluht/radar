@@ -5,24 +5,27 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>RADAR</title>
 <style>
-  :root { --paper:#ece6d2; --bg:#d8d0b4; --ink:#1d1b18; --grey:#5f5a50; --red:#c8372d; }
-  html, body { margin:0; height:100%; background:var(--bg); color:var(--ink); font-family:"DejaVu Serif","Times New Roman",Georgia,serif; }
-  body { display:flex; flex-direction:column; align-items:center; justify-content:center; gap:10px; padding:10px; box-sizing:border-box; }
-  canvas { display:block; box-shadow:0 1px 10px rgba(60,45,10,.35); touch-action:manipulation; cursor:default; }
-  .bar { display:flex; flex-wrap:wrap; gap:10px; align-items:center; justify-content:center; font-size:14px; }
-  button { font:inherit; font-weight:bold; color:var(--ink); background:var(--paper); border:1.5px solid var(--ink); padding:7px 16px; cursor:pointer; border-radius:0; }
-  button:hover { background:#f3eed9; } button:active { background:#d8d0b4; }
-  button.on { background:var(--ink); color:var(--paper); }
-  #note { color:var(--grey); font-style:italic; max-width:720px; text-align:center; }
+  :root { --paper:#ece6d2; --ink:#1d1b18; --grey:#5f5a50; --red:#c8372d; }
+  html, body { margin:0; height:100%; overflow:hidden; background:var(--paper); color:var(--ink); font-family:"DejaVu Serif","Times New Roman",Georgia,serif; }
+  canvas { position:fixed; inset:0; display:block; touch-action:manipulation; cursor:default; }
+  .tools { position:fixed; right:18px; top:60px; display:flex; gap:10px; }
+  body.mobile .tools { top:auto; left:0; right:0; bottom:14px; justify-content:center; gap:22px; }
+  .tools button { width:46px; height:46px; padding:0; display:grid; place-items:center; color:var(--ink); background:var(--paper); border:1.5px solid var(--ink); border-radius:50%; cursor:pointer; -webkit-tap-highlight-color:transparent; }
+  .tools button:hover { background:#f3eed9; } .tools button:active, .tools button.hit { background:#d8d0b4; }
+  .tools button.on { background:var(--ink); color:var(--paper); }
+  .tools svg { width:26px; height:26px; fill:none; stroke:currentColor; stroke-width:1.8; stroke-linecap:round; stroke-linejoin:round; }
+  #note { position:fixed; left:50%; bottom:84px; transform:translateX(-50%); max-width:min(560px,86vw); padding:8px 14px; font-size:13px; font-style:italic; text-align:center; color:var(--ink); background:var(--paper); border:1px solid var(--grey); opacity:0; pointer-events:none; transition:opacity .25s; }
+  #note.show { opacity:1; }
+  body:not(.mobile) #note { bottom:auto; top:110px; left:auto; right:16px; transform:none; max-width:300px; }
 </style>
 </head>
 <body>
 <canvas id="c"></canvas>
-<div class="bar">
-  <button id="mic">Включить микрофон</button>
-  <button id="click">Щелчок</button>
-  <span id="note">Наденьте наушники: без них микрофон и колонки дадут обратную связь.</span>
+<div class="tools">
+  <button id="click" title="Щелчок" aria-label="Щелчок"><svg viewBox="0 0 24 24"><path d="M2 12h5l2-7 3 14 3-10 2 3h5"/></svg></button>
+  <button id="mic" title="Включить микрофон" aria-label="Включить микрофон"><svg viewBox="0 0 24 24"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5.5 11a6.5 6.5 0 0 0 13 0M12 17.5V21M8.5 21h7"/></svg></button>
 </div>
+<div id="note"></div>
 <script src="plate.js"></script>
 <script src="app.js"></script>
 </body>

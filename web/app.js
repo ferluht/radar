@@ -28,7 +28,7 @@ let loaded = false;
       conv[i].buffer = buf;
     }
     loaded = true; applyIR(true); document.body.dataset.norm = norm.map((v) => v.toFixed(2)).join(',');
-  } catch (err) { $('note').textContent = 'Не удалось загрузить импульсы: ' + err; }
+  } catch (err) { say('Не удалось загрузить импульсы: ' + err); }
 })();
 
 function applyIR(now) {
@@ -39,20 +39,24 @@ function applyIR(now) {
 }
 function setIR(i) { which = i; try { localStorage.setItem('radar-ir', String(i)); } catch (e) {} if (loaded) applyIR(false); cachePlate(); }
 
+let noteTimer = 0;
+function say(t) { const n = $('note'); n.textContent = t; n.classList.add('show'); clearTimeout(noteTimer); noteTimer = setTimeout(() => n.classList.remove('show'), 6000); }
+function setMic(on) { const b = $('mic'); b.classList.toggle('on', on); b.title = b.ariaLabel = on ? 'Выключить микрофон' : 'Включить микрофон'; }
 let micStream = null, micNode = null;
 $('mic').onclick = async () => {
   await ac.resume();
   if (micNode) {                                  // switch off
     micNode.disconnect(); micStream.getTracks().forEach((t) => t.stop()); micNode = micStream = null;
-    $('mic').textContent = 'Включить микрофон'; $('mic').classList.remove('on'); return;
+    setMic(false); return;
   }
   try {
     micStream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false } });
     micNode = ac.createMediaStreamSource(micStream); micNode.connect(input);
-    $('mic').textContent = 'Выключить микрофон'; $('mic').classList.add('on');
-  } catch (err) { $('note').textContent = 'Нет доступа к микрофону: ' + err.message + '. Нужен https и разрешение в браузере.'; }
+    setMic(true); say('Наденьте наушники: без них микрофон и колонки дадут обратную связь.');
+  } catch (err) { say('Нет доступа к микрофону: ' + err.message + '. Нужен https и разрешение в браузере.'); }
 };
-$('click').onclick = async () => {                // a short noise burst: hear the room without a microphone
+$('click').onclick = async () => {
+  $('click').classList.add('hit'); setTimeout(() => $('click').classList.remove('hit'), 150);              // a short noise burst: hear the room without a microphone
   await ac.resume();
   const n = Math.round(ac.sampleRate * 0.004), b = ac.createBuffer(1, n, ac.sampleRate), d = b.getChannelData(0);
   for (let i = 0; i < n; i++) d[i] = (Math.random() * 2 - 1) * 0.6 * (1 - i / n);
@@ -61,17 +65,27 @@ $('click').onclick = async () => {                // a short noise burst: hear t
 
 // ------------------------------------------------------------------ picture
 const plateCv = document.createElement('canvas'), pg = plateCv.getContext('2d');
-let K = 1;                                        // canvas pixels per logical plate unit
+let K = 1, OX = 0, OY = 0, mobile = false, PW = PLATE_W, PH = PLATE_H, CX = 0;   // K: canvas px per plate unit; OX/OY: plate origin on the canvas; CX: content shift
+const ICON_H = 76;                                // room for the icon buttons under the plate on a phone
 function layout() {
-  const dpr = window.devicePixelRatio || 1;
-  const cssW = Math.max(280, Math.min(window.innerWidth - 20, (window.innerHeight - 90) * PLATE_W / PLATE_H, 1100));
-  canvas.style.width = cssW + 'px'; canvas.style.height = cssW * PLATE_H / PLATE_W + 'px';
-  canvas.width = Math.round(cssW * dpr); canvas.height = Math.round(cssW * dpr * PLATE_H / PLATE_W);
-  K = canvas.width / PLATE_W; cachePlate();
+  const dpr = window.devicePixelRatio || 1, w = window.innerWidth, h = window.innerHeight;
+  mobile = h > w * 1.05 && w < 900;
+  document.body.classList.toggle('mobile', mobile);
+  PW = mobile ? MOB_W : PLATE_W; PH = mobile ? MOB_H : PLATE_H; CX = mobile ? -MOB_OX : 0;
+  const availH = mobile ? h - ICON_H : h;
+  const k = Math.min(w / PW, availH / PH);        // the sheet fills the window
+  canvas.style.width = w + 'px'; canvas.style.height = h + 'px';
+  canvas.width = Math.round(w * dpr); canvas.height = Math.round(h * dpr);
+  K = k * dpr; OX = (canvas.width - PW * K) / 2; OY = ((mobile ? availH * dpr : canvas.height) - PH * K) / 2;
+  const t = document.querySelector('.tools'), dp = window.devicePixelRatio || 1;
+  t.style.cssText = '';
+  if (!mobile) { t.style.right = Math.max(8, w - (OX + (PW - 16) * K) / dp) + 'px'; t.style.top = (OY + 46 * K) / dp + 'px'; }
+  cachePlate();
 }
 function cachePlate() {
   plateCv.width = canvas.width; plateCv.height = canvas.height;
-  pg.setTransform(K, 0, 0, K, 0, 0); drawPlate(pg, which);
+  pg.setTransform(1, 0, 0, 1, 0, 0); drawPaper(pg, plateCv.width, plateCv.height, Math.round(plateCv.width * plateCv.height / 160));
+  pg.setTransform(K, 0, 0, K, OX, OY); drawPlate(pg, which, mobile, false);
 }
 window.addEventListener('resize', layout);
 
@@ -88,8 +102,8 @@ function frame() {
   for (const r of rings) if (r.alive) { r.r += 1; r.life -= 1 / 90; if (r.life <= 0 || r.r > 200) r.alive = false; }
 
   g.setTransform(1, 0, 0, 1, 0, 0); g.drawImage(plateCv, 0, 0);
-  g.setTransform(K, 0, 0, K, 0, 0);
-  g.save(); g.beginPath(); g.rect(22, 56, PLATE_W - 44, D.gy - 56); g.clip();           // sound rings, dashed, above the ground only
+  g.setTransform(K, 0, 0, K, OX, OY);
+  g.save(); g.translate(CX, 0); g.beginPath(); g.rect(22, 56, PLATE_W - 44, D.gy - 56); g.clip();           // sound rings, dashed, above the ground only
   g.lineWidth = 1.1; g.setLineDash([6, 4]);
   for (const r of rings) if (r.alive) { g.strokeStyle = `rgba(29,27,24,${r.life * 0.7})`; g.beginPath(); g.arc(D.cx, D.cy, r.r, 0, 2 * Math.PI); g.stroke(); }
   g.restore(); g.setLineDash([]);
@@ -110,7 +124,7 @@ function frame() {
   }
   requestAnimationFrame(frame);
 }
-function hit(e) { const r = canvas.getBoundingClientRect(), x = (e.clientX - r.left) / r.width * PLATE_W, y = (e.clientY - r.top) / r.height * PLATE_H; for (let i = 0; i < 2; i++) { const q = nameRect[i]; if (q && x >= q[0] && x <= q[0] + q[2] && y >= q[1] && y <= q[1] + q[3]) return i; } return -1; }
+function hit(e) { const r = canvas.getBoundingClientRect(), d = canvas.width / r.width, x = ((e.clientX - r.left) * d - OX) / K, y = ((e.clientY - r.top) * d - OY) / K; for (let i = 0; i < 2; i++) { const q = nameRect[i]; if (q && x >= q[0] && x <= q[0] + q[2] && y >= q[1] && y <= q[1] + q[3]) return i; } return -1; }
 canvas.addEventListener('pointerdown', (e) => { const i = hit(e); if (i >= 0 && i !== which) setIR(i); });
 canvas.addEventListener('pointermove', (e) => { canvas.style.cursor = hit(e) >= 0 ? 'pointer' : 'default'; });
 

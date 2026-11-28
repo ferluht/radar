@@ -122,6 +122,32 @@ function cachePlate() {
 }
 window.addEventListener('resize', layout);
 
+// Wavefronts are traced as rays: the source sits at the centre of the base (on the cut plane), every ray bounces specularly off the
+// spherical shell and the floor, and a wave is the curve through the points all rays have reached after the same path length.
+const NRAY = 320, rayCache = {};
+function tracePaths(w) {
+  const D = plateInfo(w), cx = D.cx, cy = D.cy, Ri = D.ri, floor = D.cut, maxS = 4.7 * Ri, out = [];
+  for (let k = 0; k < NRAY; k++) {
+    const th = 0.002 + (Math.PI - 0.004) * k / (NRAY - 1);
+    let x = cx, y = floor - 0.01, dx = Math.cos(th), dy = -Math.sin(th), s = 0;
+    const P = [[s, x, y]];
+    for (let n = 0; n < 80 && s < maxS; n++) {
+      const px = x - cx, py = y - cy, b = px * dx + py * dy, c = px * px + py * py - Ri * Ri, t = -b + Math.sqrt(Math.max(0, b * b - c));   // exit of the circle
+      let tw = t, hitFloor = false;
+      if (dy > 1e-9) { const tf = (floor - y) / dy; if (tf > 1e-6 && tf < tw) { tw = tf; hitFloor = true; } }
+      x += dx * tw; y += dy * tw; s += tw; P.push([s, x, y]);
+      if (hitFloor) { dy = -dy; y = floor - 0.01; }
+      else { const nx = (cx - x) / Ri, ny = (cy - y) / Ri, dn = dx * nx + dy * ny; dx -= 2 * dn * nx; dy -= 2 * dn * ny; }
+    }
+    out.push(P);
+  }
+  return out;
+}
+function pathAt(P, s) {
+  let j = 1; while (j < P.length - 1 && P[j][0] < s) j++;
+  const a = P[j - 1], b = P[j], f = b[0] > a[0] ? Math.min(1, Math.max(0, (s - a[0]) / (b[0] - a[0]))) : 0;
+  return [a[1] + (b[1] - a[1]) * f, a[2] + (b[2] - a[2]) * f];
+}
 const rings = Array.from({ length: 8 }, () => ({ alive: false, s: 0 }));   // s: distance the wave has travelled inside the sphere
 let ringCd = 0;
 const buf = new Float32Array(1024);
@@ -139,10 +165,12 @@ function frame() {
   g.setTransform(K, 0, 0, K, OX, OY);
   g.save(); g.translate(CX, 0); g.beginPath(); g.rect(0, 0, PLATE_W, D.cut); g.clip(); g.beginPath(); g.arc(D.cx, D.cy, D.ri - 0.6, 0, 2 * Math.PI); g.clip();   // waves live inside the shell only
   g.lineWidth = 1.1; g.setLineDash([6, 4]);
+  const paths = rayCache[which] || (rayCache[which] = tracePaths(which));
   for (const r of rings) if (r.alive) {
-    const p = r.s % (2 * D.ri), rad = p < D.ri ? p : 2 * D.ri - p;                 // out to the wall, back to the centre, out again
-    const al = 0.8 * Math.exp(-0.7 * r.s / D.ri);                                  // each wall hit halves the amplitude
-    g.strokeStyle = `rgba(29,27,24,${al})`; g.beginPath(); g.arc(D.cx, D.cy, Math.max(rad, 0.5), 0, 2 * Math.PI); g.stroke();
+    g.strokeStyle = `rgba(29,27,24,${0.8 * Math.exp(-0.7 * r.s / D.ri)})`;       // fades with the path travelled (about one half per wall hit)
+    g.beginPath();
+    for (let k = 0; k < paths.length; k++) { const q = pathAt(paths[k], r.s); if (k) g.lineTo(q[0], q[1]); else g.moveTo(q[0], q[1]); }
+    g.stroke();
   }
   g.restore(); g.setLineDash([]);
 

@@ -97,6 +97,12 @@ function drawPlate(ctx, which, mobile = false, bg = true) {
     ctx.stroke(); ctx.restore();
   };
 
+  // meridians and parallels drawn on the inside of the sphere
+  const isoLines = (cx, cy, Ri) => {
+    ctx.strokeStyle = PALE; ctx.lineWidth = 0.5;
+    for (let k = 1; k < 8; k++) { const rx = Ri * Math.cos(k * PI / 8); ctx.beginPath(); ctx.ellipse(cx, cy, Math.abs(rx), Ri, 0, 0, 2 * PI); ctx.stroke(); }
+    for (let k = -3; k <= 3; k++) { const a = k * PI / 8, rx = Ri * Math.cos(a), yy = cy - Ri * Math.sin(a); ctx.beginPath(); ctx.ellipse(cx, yy, rx, rx * 0.14, 0, 0, PI); ctx.stroke(); }
+  };
   // shell of a sphere (centre cx,cy, outer radius R, thickness t) cut by the horizontal plane y = cutY; both ends are horizontal
   const domeSection = (cx, cy, R, t, cutY, lines = true, fill = true) => {
     const Ri = R - t, d = cutY - cy, po = Math.asin(Math.max(-1, Math.min(1, d / R))), pi_ = Math.asin(Math.max(-1, Math.min(1, d / Ri)));
@@ -104,9 +110,7 @@ function drawPlate(ctx, which, mobile = false, bg = true) {
       ctx.save(); ctx.beginPath(); ctx.rect(0, 0, PLATE_W, cutY); ctx.clip(); ctx.beginPath(); ctx.arc(cx, cy, Ri, 0, 2 * PI); ctx.clip();
       if (fill) { ctx.fillStyle = PAPER; ctx.fillRect(0, 0, PLATE_W, PLATE_H); }
       if (lines) {
-        ctx.strokeStyle = PALE; ctx.lineWidth = 0.5;
-        for (let k = 1; k < 8; k++) { const rx = Ri * Math.cos(k * PI / 8); ctx.beginPath(); ctx.ellipse(cx, cy, Math.abs(rx), Ri, 0, 0, 2 * PI); ctx.stroke(); }
-        for (let k = -3; k <= 3; k++) { const a = k * PI / 8, rx = Ri * Math.cos(a), yy = cy - Ri * Math.sin(a); ctx.beginPath(); ctx.ellipse(cx, yy, rx, rx * 0.14, 0, 0, PI); ctx.stroke(); }
+        isoLines(cx, cy, Ri);
       }
       ctx.restore();
     }
@@ -159,6 +163,7 @@ function drawPlate(ctx, which, mobile = false, bg = true) {
     const fb = GY + 14;                                          // bottom of the footing
     domeSection(cx, cy, R, 3.4, DUB_CUT, true, true);
     ctx.fillStyle = PAPER; ctx.fillRect(cx - ai, DUB_CUT - 0.5, 2 * ai, GY - DUB_CUT + 0.5);   // the hall behind the section hides the forest
+    ctx.save(); ctx.beginPath(); ctx.rect(cx - ai, DUB_CUT - 0.5, 2 * ai, GY - DUB_CUT + 0.5); ctx.clip(); ctx.beginPath(); ctx.arc(cx, cy, Rd, 0, 2 * PI); ctx.clip(); isoLines(cx, cy, Rd); ctx.restore();   // the grid runs on down to the ground
     for (const sg of [-1, 1]) {
       const x0 = sg < 0 ? cx - ao - 4 : cx + ai - 5;
       cutRect(x0, DUB_CUT, ao - ai + 9, fb - DUB_CUT, 2.4);

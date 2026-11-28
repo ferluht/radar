@@ -103,7 +103,7 @@ function layout() {
   const dpr = window.devicePixelRatio || 1, w = window.innerWidth, h = window.innerHeight;
   mobile = h > w * 1.05 && w < 900;
   document.body.classList.toggle('mobile', mobile);
-  PW = mobile ? MOB_W : PLATE_W; PH = mobile ? MOB_H : PLATE_H; CX = mobile ? -MOB_OX : 0;
+  PW = mobile ? MOB_W : PLATE_W; PH = mobile ? MOB_H : DESK_H; CX = mobile ? -MOB_OX : 0;
   const availH = mobile ? h - ICON_H : h;
   const k = Math.min(w / PW, availH / PH);        // the sheet fills the window
   canvas.style.width = w + 'px'; canvas.style.height = h + 'px';

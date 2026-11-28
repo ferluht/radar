@@ -1,5 +1,7 @@
 // RADAR engineering plate on canvas 2D: a port of Source/Plate.cpp (same geometry, same text). Logical size 720 x 500.
 const PLATE_W = 720, PLATE_H = 500, GY = 226;
+const SHOW_ALL = false;                          // the web version shows Fig. 1 only; flip to bring Figs. 2-6 back
+const DESK_H = 350;
 const MOB_W = 340, MOB_H = 372, MOB_OX = 190;      // portrait layout: only Fig. 1 (the sphere), cropped around the dome
 const PAPER = '#ece6d2', INK = '#1d1b18', GREY = '#5f5a50', PALE = '#8f8878';
 const PI = Math.PI;
@@ -116,7 +118,7 @@ function drawPlate(ctx, which, mobile = false, bg = true) {
   const DUB_CUT = GY - 10;                                       // where the Dubna sphere stands on its foundation ring
 
   // ---------------------------------------------------------------- page
-  const W = mobile ? MOB_W : PLATE_W, H = mobile ? MOB_H : PLATE_H;
+  const W = mobile ? MOB_W : PLATE_W, H = mobile ? MOB_H : DESK_H;
   if (bg) drawPaper(ctx, W, H, mobile ? 800 : 2200);
   if (mobile) { ctx.save(); ctx.translate(-MOB_OX, 0); }
 
@@ -182,7 +184,7 @@ function drawPlate(ctx, which, mobile = false, bg = true) {
 
   // ---------------------------------------------------------------- Fig. 2..6
   const cyr = 340;
-  if (!mobile) { // Fig. 2: plan
+  if (SHOW_ALL) { // Fig. 2: plan
     const cx2 = 88, r = 41; figTitle(cx2, 270, 2);
     for (let k = 0; k < 12; k++) { const a = k * PI / 6; ln(cx2, cyr, cx2 + (r - 3) * Math.cos(a), cyr + (r - 3) * Math.sin(a), 0.4, PALE); }
     ctx.strokeStyle = PALE; ctx.lineWidth = 0.5; for (const rr of [13, 26]) { ctx.beginPath(); ctx.arc(cx2, cyr, rr, 0, 2 * PI); ctx.stroke(); }
@@ -195,7 +197,7 @@ function drawPlate(ctx, which, mobile = false, bg = true) {
     dashdot(cx2 - 60, cyr, cx2 + 60, cyr); dashdot(cx2, cyr - 56, cx2, cyr + 56);
     ctx.fillStyle = INK; font(11, 'italic'); ctx.textAlign = 'center'; ctx.fillText('a', cx2 - 66, cyr - 6); ctx.fillText('b', cx2 + 66, cyr - 6);
   }
-  if (!mobile) { // Fig. 3: section ab (the same truncated sphere as Fig. 1, on a smaller scale)
+  if (SHOW_ALL) { // Fig. 3: section ab (the same truncated sphere as Fig. 1, on a smaller scale)
     const cx3 = 224, R3 = 41, yb = cyr + 14; figTitle(cx3, 270, 3);
     const dN = (naro ? (170 - 6 - 144) / 66 : (DUB_CUT - 174) / 76) * R3;   // the centre sits dN above the cut plane
     const c3 = yb - dN;
@@ -207,7 +209,7 @@ function drawPlate(ctx, which, mobile = false, bg = true) {
     ctx.fillStyle = INK; font(11, 'italic'); ctx.textAlign = 'center';
     ctx.fillText('a', cx3 - R3 - 17, yb + 9); ctx.fillText('b', cx3 + R3 + 17, yb + 9);
   }
-  if (!mobile) { // Fig. 4: joint of the shell with its ring (enlarged)
+  if (SHOW_ALL) { // Fig. 4: joint of the shell with its ring (enlarged)
     const cx4 = 360, y0 = cyr + 26; figTitle(cx4, 270, 4);
     cutRect(cx4 - 58, y0 - 14, 116, 14, 2.8);                       // concrete ring beam
     cutRect(cx4 - 34, y0 - 20, 68, 6, 2.2);                         // ring flange
@@ -228,7 +230,7 @@ function drawPlate(ctx, which, mobile = false, bg = true) {
     dashdot(cx4, y0 - 82, cx4, y0 + 15);
     dimV(cx4 + 72, y0 - 14, y0, '60'); dimH(cx4 - 22, cx4 + 22, y0 + 22, '420');
   }
-  if (!mobile) { // Fig. 5: a panel is a sector of the sphere: a trapezoid with arched sides; sandwich of two skins and a honeycomb core (the upper skin cut away)
+  if (SHOW_ALL) { // Fig. 5: a panel is a sector of the sphere: a trapezoid with arched sides; sandwich of two skins and a honeycomb core (the upper skin cut away)
     const cx5 = 496, topY = cyr - 26, botY = cyr + 26, tw = 16, bw = 36; figTitle(cx5, 270, 5);
     const P = new Path2D();
     P.moveTo(cx5 - tw, topY); P.quadraticCurveTo(cx5, topY - 4, cx5 + tw, topY);
@@ -247,7 +249,7 @@ function drawPlate(ctx, which, mobile = false, bg = true) {
     dashdot(cx5, topY - 10, cx5, botY + 12);
     dimH(cx5 - bw, cx5 + bw, botY + 14, '1 800'); dimV(cx5 + 54, topY, botY, '3 200');
   }
-  if (!mobile) { // Fig. 6: fence post (Naro-Fominsk) / footing of the sphere (Dubna)
+  if (SHOW_ALL) { // Fig. 6: fence post (Naro-Fominsk) / footing of the sphere (Dubna)
     const cx6 = 632, gy = cyr + 18; figTitle(cx6, 270, 6);
     if (naro) {
       ln(cx6 - 46, gy, cx6 + 46, gy, 1.4);
@@ -289,10 +291,6 @@ function drawPlate(ctx, which, mobile = false, bg = true) {
     ctx.fillStyle = GREY; font(10.5, 'italic'); ctx.textAlign = 'center'; ctx.fillText(naro ? 'Лист 2. (Наро-Фоминск.)' : 'Лист 1. (Дубна.)', W / 2, 300);
     ctx.fillStyle = INK; font(13, 'bold italic'); wrap(ttl, W - 36, 322, 17); return;
   }
-  ctx.fillStyle = GREY; font(10.5); ctx.textAlign = 'center';
-  { const maxW = PLATE_W - 90, words = cap.split(' '); let line = '', y = 414;
-    for (const wd of words) { const t = line ? line + ' ' + wd : wd; if (ctx.measureText(t).width > maxW && line) { ctx.fillText(line, PLATE_W / 2, y); y += 14; line = wd; } else line = t; }
-    ctx.fillText(line, PLATE_W / 2, y); }
   ctx.fillStyle = INK;
-  font(13.5, 'bold italic'); ctx.fillText(ttl, PLATE_W / 2, 474);
+  font(12, 'bold italic'); ctx.fillText(ttl, PLATE_W / 2, DESK_H - 28);
 }

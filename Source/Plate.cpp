@@ -44,14 +44,14 @@ void dimH (Graphics& g, float x1, float x2, float y, const String& txt)
 {
     ln (g, x1, y, x2, y, 0.7f); arrow (g, x1, y, -1, 0); arrow (g, x2, y, 1, 0);
     g.setColour (ink); g.setFont (serif (9.5f));
-    g.drawText (txt, Rectangle<float> ((x1 + x2) / 2 - 34, y - 12, 68, 11), Justification::centred);
+    g.drawText ("~" + txt, Rectangle<float> ((x1 + x2) / 2 - 34, y - 12, 68, 11), Justification::centred);
 }
 void dimV (Graphics& g, float x, float y1, float y2, const String& txt)
 {
     ln (g, x, y1, x, y2, 0.7f); arrow (g, x, y1, 0, -1); arrow (g, x, y2, 0, 1);
     g.saveState(); g.addTransform (AffineTransform::rotation (-PI / 2, x - 2, (y1 + y2) / 2));
     g.setColour (ink); g.setFont (serif (9.5f));
-    g.drawText (txt, Rectangle<float> (x - 2 - 34, (y1 + y2) / 2 - 11, 68, 11), Justification::centred);
+    g.drawText ("~" + txt, Rectangle<float> (x - 2 - 34, (y1 + y2) / 2 - 11, 68, 11), Justification::centred);
     g.restoreState();
 }
 String num (double v)
@@ -102,23 +102,49 @@ void wire (Graphics& g, float x1, float x2, float y)
     for (float x = x1 + 6; x < x2 - 3; x += 7) { const float yy = y + 5.f * (1.f - std::pow ((x - (x1 + x2) / 2) / ((x2 - x1) / 2), 2.f)) * 0.5f + 0.2f; ln (g, x - 1.5f, yy - 1.5f, x + 1.5f, yy + 1.5f, 0.5f, grey); ln (g, x - 1.5f, yy + 1.5f, x + 1.5f, yy - 1.5f, 0.5f, grey); }
 }
 
-// the dome shell cut by the plane y = cutY (centre cy, outer radius R, thickness t): hatched ring + inner sphere lines
-void domeSection (Graphics& g, float cx, float cy, float R, float t, float cutY)
+// honeycomb of hexagonal cells (pointy-top, circumradius r) filling the clip region `p`; the grid is rotated by ang around (px,py)
+void honeycomb (Graphics& g, const Path& p, float r, float ang, float px, float py, float w = 0.45f, Colour c = grey)
 {
-    const float ph = std::asin (juce::jlimit (-1.f, 1.f, (cutY - cy) / R));
-    const float Ri = R - t;
-    // inside: far shell lines (meridians and latitudes) in thin grey
-    g.saveState();
-    g.reduceClipRegion (Rectangle<int> (0, 0, kPlateW, (int) cutY));
-    Path circ; circ.addEllipse (cx - Ri, cy - Ri, 2 * Ri, 2 * Ri); g.reduceClipRegion (circ);
-    g.setColour (pale);
-    for (int k = 1; k < 8; ++k) { const float rx = Ri * std::cos (k * PI / 8.f); g.drawEllipse (cx - std::abs (rx), cy - Ri, 2 * std::abs (rx), 2 * Ri, 0.5f); }
-    for (int k = -3; k <= 3; ++k) { const float a = k * PI / 8.f, rx = Ri * std::cos (a), yy = cy - Ri * std::sin (a); Path e; e.addCentredArc (cx, yy, rx, rx * 0.14f, 0.f, PI, 2 * PI, true); g.strokePath (e, PathStrokeType (0.5f)); }
+    const auto b = p.getBounds();
+    g.saveState(); g.reduceClipRegion (p);
+    g.addTransform (AffineTransform::rotation (ang, px, py));
+    Path cells;
+    const float dx = std::sqrt (3.f) * r, dy = 1.5f * r, ext = std::hypot (b.getWidth(), b.getHeight()) + 2 * r, x0 = px - ext, y0 = py - ext;
+    for (int row = 0; row * dy < 2 * ext; ++row)
+        for (int col = 0; col * dx < 2 * ext; ++col)
+        {
+            const float hx = x0 + col * dx + ((row & 1) ? dx / 2 : 0.f), hy = y0 + row * dy;
+            for (int k = 0; k < 6; ++k) { const float a = PI / 6.f + k * PI / 3.f - PI / 3.f, X = hx + r * std::cos (a), Y = hy + r * std::sin (a); if (k == 0) cells.startNewSubPath (X, Y); else cells.lineTo (X, Y); }
+            cells.closeSubPath();
+        }
+    g.setColour (c); g.strokePath (cells, PathStrokeType (w));
     g.restoreState();
-    // the cut shell
-    Path ring;
-    for (int i = 0; i <= 90; ++i) { const float th = -ph + (PI + 2 * ph) * i / 90.f; const float x = cx + R * std::cos (th), y = cy - R * std::sin (th); if (i == 0) ring.startNewSubPath (x, y); else ring.lineTo (x, y); }
-    for (int i = 90; i >= 0; --i) { const float th = -ph + (PI + 2 * ph) * i / 90.f; ring.lineTo (cx + Ri * std::cos (th), cy - Ri * std::sin (th)); }
+}
+
+constexpr float DUB_CUT = GY - 10.f;              // where the Dubna sphere stands on its foundation ring
+
+// shell of a sphere (centre cx,cy, outer radius R, thickness t) cut by the horizontal plane y = cutY; both ends are horizontal
+void domeSection (Graphics& g, float cx, float cy, float R, float t, float cutY, bool lines = true, bool fill = true)
+{
+    const float Ri = R - t, d = cutY - cy;
+    const float po = std::asin (jlimit (-1.f, 1.f, d / R)), pin = std::asin (jlimit (-1.f, 1.f, d / Ri));
+    if (lines || fill)
+    {
+        g.saveState();
+        g.reduceClipRegion (rectPath (0.f, 0.f, (float) kPlateW, cutY));
+        Path circ; circ.addEllipse (cx - Ri, cy - Ri, 2 * Ri, 2 * Ri); g.reduceClipRegion (circ);
+        if (fill) { g.setColour (paper); g.fillAll(); }
+        if (lines)
+        {
+            g.setColour (pale);
+            for (int k = 1; k < 8; ++k) { const float rx = Ri * std::cos (k * PI / 8.f); g.drawEllipse (cx - std::abs (rx), cy - Ri, 2 * std::abs (rx), 2 * Ri, 0.5f); }
+            for (int k = -3; k <= 3; ++k) { const float a = k * PI / 8.f, rx = Ri * std::cos (a), yy = cy - Ri * std::sin (a); Path e; e.addCentredArc (cx, yy, rx, rx * 0.14f, 0.f, PI, 2 * PI, true); g.strokePath (e, PathStrokeType (0.5f)); }
+        }
+        g.restoreState();
+    }
+    Path ring; const int N = 90;
+    for (int i = 0; i <= N; ++i) { const float th = -po + (PI + 2 * po) * i / (float) N; const float x = cx + R * std::cos (th), y = cy - R * std::sin (th); if (i == 0) ring.startNewSubPath (x, y); else ring.lineTo (x, y); }
+    for (int i = N; i >= 0; --i) { const float th = -pin + (PI + 2 * pin) * i / (float) N; ring.lineTo (cx + Ri * std::cos (th), cy - Ri * std::sin (th)); }
     ring.closeSubPath();
     g.setColour (paper); g.fillPath (ring); hatch (g, ring, 2.2f, 0.6f, ink);
     g.setColour (ink); g.strokePath (ring, PathStrokeType (1.2f));
@@ -172,33 +198,26 @@ static void fig1 (Graphics& g, int which)
         ln (g, 450, 204, 450, GY, 1.f);
         // flange ring the dome stands on
         cutRect (g, cx - 63 - 8, top - 6 - 5, 16, 5, 2.f); cutRect (g, cx + 63 - 8, top - 6 - 5, 16, 5, 2.f);
-        domeSection (g, cx, cy, R, 3.4f, top - 6);
+        domeSection (g, cx, cy, R, 3.4f, top - 6, true, false);
     }
     else
     {
-        // the ball half sunk in the ground: cavity below the ground line, shell continues down
-        Path inner; inner.addEllipse (cx - (R - 3.4f), cy - (R - 3.4f), 2 * (R - 3.4f), 2 * (R - 3.4f));
-        g.setColour (paper); g.fillPath (inner);                                  // the cavity hides the forest behind it
-        // far lines inside the buried part
-        g.saveState(); g.reduceClipRegion (Rectangle<int> (0, (int) GY, kPlateW, 60)); g.reduceClipRegion (inner); g.setColour (pale);
-        for (int k = 1; k < 8; ++k) { const float rx = (R - 3.4f) * std::cos (k * PI / 8.f); g.drawEllipse (cx - std::abs (rx), cy - (R - 3.4f), 2 * std::abs (rx), 2 * (R - 3.4f), 0.5f); }
-        g.restoreState();
-        domeSection (g, cx, cy, R, 3.4f, GY);
-        // lower shell, buried
-        Path low; const float ph = std::asin ((GY - cy) / R), Ri = R - 3.4f;
-        for (int i = 0; i <= 60; ++i) { const float th = -ph - (PI - 2 * ph) * i / 60.f; const float x = cx + R * std::cos (th), y = cy - R * std::sin (th); if (i == 0) low.startNewSubPath (x, y); else low.lineTo (x, y); }
-        for (int i = 60; i >= 0; --i) { const float th = -ph - (PI - 2 * ph) * i / 60.f; low.lineTo (cx + Ri * std::cos (th), cy - Ri * std::sin (th)); }
-        low.closeSubPath();
-        g.setColour (paper); g.fillPath (low); hatch (g, low, 2.2f, 0.6f, ink); g.setColour (ink); g.strokePath (low, PathStrokeType (1.2f));
-        // moss tufts at the ground line
-        for (float x = cx - R - 26; x < cx + R + 26; x += 7.f) { if (x > cx - R * 0.98f && x < cx + R * 0.98f) continue; const float h = 3.f + (float) (hsh ((uint32) x * 5u) % 5u); ln (g, x, GY, x - 2, GY - h, 0.8f); ln (g, x, GY, x + 1, GY - h - 1, 0.8f); }
-        // a few trees in front of the ball: it lies in the forest
-        spruce (g, cx - R + 6, GY + 2, 58, ink); spruce (g, cx + R - 8, GY + 2, 66, ink); leafy (g, cx + R + 26, GY + 2, 48, ink); spruce (g, cx - R - 30, GY + 2, 60, ink);
+        // the sphere stands on a ring foundation; nothing of it is buried
+        const float Rd = R - 3.4f, d = DUB_CUT - cy, ao = R * std::cos (std::asin (d / R)), ai = Rd * std::cos (std::asin (d / Rd));
+        const float fb = GY + 14.f;                                               // bottom of the footing
+        domeSection (g, cx, cy, R, 3.4f, DUB_CUT, true, true);
+        g.setColour (paper); g.fillRect (cx - ai, DUB_CUT - 0.5f, 2 * ai, GY - DUB_CUT + 0.5f);   // the hall behind the section hides the forest
+        for (int sg = -1; sg <= 1; sg += 2)
+        {
+            const float x0 = sg < 0 ? cx - ao - 4.f : cx + ai - 5.f;
+            cutRect (g, x0, DUB_CUT, ao - ai + 9.f, fb - DUB_CUT, 2.4f);
+        }
+        cutRect (g, cx - ai + 5.f, GY, 2 * (ai - 5.f), 5.f, 2.4f);                 // floor slab between the footings
     }
 
     // axis and dimensions
     dashdot (g, cx, 66.f, cx, naro ? 252.f : 258.f);
-    const float scale = naro ? 18000.0 / (2.0 * 62.9) : 18000.0 / (2.0 * R);
+    const float scale = naro ? 30000.0 / (2.0 * R) : 18000.0 / (2.0 * R);
     const float xl = cx - R, xr = cx + R;
     ln (g, xl, cy, xl, 63, 0.5f, pale); ln (g, xr, cy, xr, 63, 0.5f, pale);
     dimH (g, xl, xr, 66, num (2.0 * R * scale));
@@ -213,8 +232,9 @@ static void fig1 (Graphics& g, int which)
     }
     else
     {
-        ln (g, cx + R + 4, gb, 540, gb, 0.5f, pale); ln (g, cx + R + 4, GY, 540, GY, 0.5f, pale);
-        dimV (g, 536, GY, cy + R, num ((cy + R - GY) * scale));
+        const float d = DUB_CUT - cy, ao = R * std::cos (std::asin (d / R)), xl2 = cx - ao - 4.f, xr2 = cx + ao + 4.f;
+        ln (g, xl2, GY + 16, xl2, 258, 0.5f, pale); ln (g, xr2, GY + 16, xr2, 258, 0.5f, pale);
+        dimH (g, xl2, xr2, 256, num ((xr2 - xl2) * scale));
     }
 }
 
@@ -238,70 +258,77 @@ static void fig2 (Graphics& g, int which, float cx, float cy)
     g.drawText ("a", Rectangle<float> (cx - 72, cy - 16, 12, 12), Justification::centred); g.drawText ("b", Rectangle<float> (cx + 60, cy - 16, 12, 12), Justification::centred);
 }
 
-static void fig3 (Graphics& g, float cx, float cy)
+static void fig3 (Graphics& g, int which, float cx, float cy)                // section ab: the same truncated sphere as Fig. 1, smaller
 {
     figTitle (g, cx, 270, 3);
-    const float R = 44.f, Ri = 40.f;
-    Path ring; ring.addCentredArc (cx, cy + 8, R, R, 0.f, -PI / 2, PI / 2, true); ring.lineTo (cx, cy + 8 + Ri);
-    ring.clear();
-    for (int i = 0; i <= 60; ++i) { const float th = PI * i / 60.f; const float x = cx + R * std::cos (th), y = cy + 8 - R * std::sin (th); if (i == 0) ring.startNewSubPath (x, y); else ring.lineTo (x, y); }
-    for (int i = 60; i >= 0; --i) { const float th = PI * i / 60.f; ring.lineTo (cx + Ri * std::cos (th), cy + 8 - Ri * std::sin (th)); }
-    ring.closeSubPath();
-    g.setColour (paper); g.fillPath (ring); hatch (g, ring, 2.2f, 0.6f, ink); g.setColour (ink); g.strokePath (ring, PathStrokeType (1.2f));
-    for (int k = 1; k < 6; ++k)                                               // ribs on the inside
-    {
-        const float th = PI * k / 6.f, x = cx + Ri * std::cos (th), y = cy + 8 - Ri * std::sin (th);
-        Path rb; rb.addRectangle (-1.8f, 0.f, 3.6f, 6.f); rb.applyTransform (AffineTransform::rotation (PI / 2 - th).translated (x, y));
-        g.setColour (paper); g.fillPath (rb); hatch (g, rb, 1.8f, 0.5f, grey); g.setColour (ink); g.strokePath (rb, PathStrokeType (0.8f));
-    }
-    ln (g, cx - R - 8, cy + 8, cx + R + 8, cy + 8, 0.8f);
-    dashdot (g, cx, cy - 46, cx, cy + 30);
+    const float R = 41.f, yb = cy + 14.f;
+    const float dN = (which == 1 ? (170.f - 6.f - 144.f) / 66.f : (DUB_CUT - 174.f) / 76.f) * R;      // the centre sits dN above the cut plane
+    const float c3 = yb - dN;
+    domeSection (g, cx, c3, R, 2.6f, yb, false, false);
+    const float ao = R * std::cos (std::asin (dN / R));
+    cutRect (g, cx - ao - 4.f, yb, 12.f, 5.f, 2.f); cutRect (g, cx + ao - 8.f, yb, 12.f, 5.f, 2.f);
+    ln (g, cx - R - 10, yb + 5, cx + R + 10, yb + 5, 0.8f);
+    dashdot (g, cx, c3 - R - 6, cx, yb + 14);
     g.setColour (ink); g.setFont (serif (11.f, Font::italic));
-    g.drawText ("a b", Rectangle<float> (cx - 20, cy + 14, 40, 13), Justification::centred);
+    g.drawText ("a", Rectangle<float> (cx - R - 23, yb - 2, 12, 13), Justification::centred); g.drawText ("b", Rectangle<float> (cx + R + 11, yb - 2, 12, 13), Justification::centred);
 }
 
-static void fig4 (Graphics& g, float cx, float cy)
+static void fig4 (Graphics& g, float cx, float cy)                           // joint of the shell with its ring, enlarged
 {
     figTitle (g, cx, 270, 4);
-    const float y0 = cy + 22.f;                                               // underside of the roof slab
-    cutRect (g, cx - 56, y0 - 14, 112, 14, 2.8f);                              // slab
-    cutRect (g, cx - 40, y0 - 24, 80, 10, 2.4f);                               // flange ring
-    for (int s = -1; s <= 1; s += 2)
+    const float y0 = cy + 26.f;
+    cutRect (g, cx - 58, y0 - 14, 116, 14, 2.8f);                              // concrete ring beam
+    cutRect (g, cx - 34, y0 - 20, 68, 6, 2.2f);                                // ring flange
+    cutRect (g, cx - 34, y0 - 26, 68, 6, 2.2f);                                // flange of the shell
+    Path wall; wall.startNewSubPath (cx - 6, y0 - 26); wall.lineTo (cx - 6, y0 - 70); wall.lineTo (cx - 2, y0 - 73); wall.lineTo (cx + 2, y0 - 67); wall.lineTo (cx + 6, y0 - 70); wall.lineTo (cx + 6, y0 - 26); wall.closeSubPath();
+    g.setColour (paper); g.fillPath (wall); honeycomb (g, wall, 2.1f, 0.f, cx, y0 - 50, 0.5f, ink);        // honeycomb core between two skins
+    ln (g, cx - 5, y0 - 26, cx - 5, y0 - 70.5f, 2.f); ln (g, cx + 5, y0 - 26, cx + 5, y0 - 70.5f, 2.f);   // the two glass-fibre skins
+    g.setColour (ink); g.strokePath (wall, PathStrokeType (0.9f));
+    for (int s = -1; s <= 1; s += 2)                                           // welds
+    { Path w; w.startNewSubPath (cx + s * 6.f, y0 - 26); w.lineTo (cx + s * 6.f, y0 - 38); w.lineTo (cx + s * 13.f, y0 - 26); w.closeSubPath(); g.setColour (ink); g.fillPath (w); }
+    for (int s = -1; s <= 1; s += 2)                                           // bolts
     {
-        const float bx = cx + s * 28;
-        g.setColour (paper); g.fillRect (bx - 2.5f, y0 - 24 - 7, 5.f, 38.f);
-        g.setColour (ink); g.drawRect (bx - 2.5f, y0 - 24 - 7, 5.f, 38.f, 0.9f);
-        g.drawRect (bx - 6.f, y0 - 24 - 12, 12.f, 5.f, 0.9f);                  // bolt head
-        g.drawRect (bx - 6.f, y0 + 6, 12.f, 5.f, 0.9f);                        // nut
-        dashdot (g, bx, y0 - 44, bx, y0 + 18);
+        const float bx = cx + s * 22;
+        g.setColour (paper); g.fillRect (bx - 2.2f, y0 - 31, 4.4f, 36.f); g.fillRect (bx - 5.5f, y0 - 35, 11.f, 4.f); g.fillRect (bx - 5.5f, y0 + 5, 11.f, 4.f);
+        g.setColour (ink); g.drawRect (bx - 2.2f, y0 - 31, 4.4f, 36.f, 0.9f); g.drawRect (bx - 5.5f, y0 - 35, 11.f, 4.f, 0.9f); g.drawRect (bx - 5.5f, y0 + 5, 11.f, 4.f, 0.9f);
+        dashdot (g, bx, y0 - 42, bx, y0 + 15);
     }
-    Path wall; wall.startNewSubPath (cx - 4, y0 - 24); wall.lineTo (cx + 3, y0 - 24); wall.lineTo (cx + 10, y0 - 70); wall.lineTo (cx + 3, y0 - 70); wall.closeSubPath();
-    g.setColour (paper); g.fillPath (wall); hatch (g, wall, 2.f, 0.55f, ink); g.setColour (ink); g.strokePath (wall, PathStrokeType (1.1f));
-    ln (g, cx + 2, y0 - 72, cx + 11, y0 - 72, 0.8f); ln (g, cx + 4, y0 - 76, cx + 13, y0 - 66, 0.8f);     // break line
-    dimV (g, cx - 66, y0 - 14, y0, "60");
-    dimH (g, cx - 28, cx + 28, y0 + 22, "420");
+    dashdot (g, cx, y0 - 82, cx, y0 + 15);
+    dimV (g, cx + 72, y0 - 14, y0, "60");
+    dimH (g, cx - 22, cx + 22, y0 + 22, "420");
 }
 
-static void fig5 (Graphics& g, float cx, float cy)
+static void fig5 (Graphics& g, float cx, float cy)    // a panel is a sector of the sphere: trapezoid with arched sides; two skins + honeycomb core (upper skin cut away)
 {
     figTitle (g, cx, 270, 5);
-    const float R = 44.f;
-    Point<float> v[6], w[6];
-    for (int i = 0; i < 6; ++i) { const float a = i * PI / 3.f; v[i] = { cx + R * std::cos (a), cy + R * std::sin (a) }; w[i] = { cx + R * 0.5f * std::cos (a + PI / 6), cy + R * 0.5f * std::sin (a + PI / 6) }; }
-    g.setColour (ink);
-    for (int i = 0; i < 6; ++i) { const int j = (i + 1) % 6; ln (g, v[i].x, v[i].y, v[j].x, v[j].y, 1.2f); ln (g, cx, cy, v[i].x, v[i].y, 0.6f, grey); ln (g, w[i].x, w[i].y, v[i].x, v[i].y, 0.5f, grey); ln (g, w[i].x, w[i].y, v[j].x, v[j].y, 0.5f, grey); ln (g, w[i].x, w[i].y, w[j].x, w[j].y, 0.5f, grey); }
-    Path t; t.startNewSubPath (cx, cy); t.lineTo (v[0]); t.lineTo (w[0]); t.closeSubPath(); hatch (g, t, 2.f, 0.5f, ink);
-    dimH (g, v[3].x, v[0].x, cy + R * 0.866f + 10, "1 800");
+    const float topY = cy - 26, botY = cy + 26, tw = 16, bw = 36;
+    Path P;
+    P.startNewSubPath (cx - tw, topY); P.quadraticTo (cx, topY - 4, cx + tw, topY);
+    P.quadraticTo (cx + (tw + bw) / 2 + 6, (topY + botY) / 2, cx + bw, botY);
+    P.quadraticTo (cx, botY + 6, cx - bw, botY);
+    P.quadraticTo (cx - (tw + bw) / 2 - 6, (topY + botY) / 2, cx - tw, topY); P.closeSubPath();
+    g.setColour (paper); g.fillPath (P);
+    honeycomb (g, P, 3.4f, 0.f, cx, cy);
+    // the upper skin covers the top part: hatched, with a torn edge
+    Point<float> tear[13];
+    for (int i = 0; i <= 12; ++i) { const float x = cx - 44 + i * 88.f / 12.f; tear[i] = { x, cy + 1 - (x - (cx - 44)) * 0.12f + ((i & 1) ? 2.5f : -2.5f) }; }
+    Path skin; skin.startNewSubPath (cx - 44, topY - 12); skin.lineTo (cx + 44, topY - 12); for (int i = 12; i >= 0; --i) skin.lineTo (tear[i]); skin.closeSubPath();
+    g.saveState(); g.reduceClipRegion (P); g.setColour (paper); g.fillPath (skin); hatch (g, skin, 2.6f, 0.4f, grey, true); g.restoreState();
+    Path edge; for (int i = 0; i <= 12; ++i) { if (i == 0) edge.startNewSubPath (tear[i]); else edge.lineTo (tear[i]); }
+    g.saveState(); g.reduceClipRegion (P); g.setColour (ink); g.strokePath (edge, PathStrokeType (0.9f)); g.restoreState();
+    g.setColour (ink); g.strokePath (P, PathStrokeType (1.3f));
+    dashdot (g, cx, topY - 10, cx, botY + 12);
+    dimH (g, cx - bw, cx + bw, botY + 14, "1 800"); dimV (g, cx + 54, topY, botY, "3 200");
 }
 
-static void fig6 (Graphics& g, int which, float cx, float cy)
+static void fig6 (Graphics& g, int which, float cx, float cy)                // fence post (Naro-Fominsk) / footing of the sphere (Dubna)
 {
     figTitle (g, cx, 270, 6);
     const float gy = cy + 18.f;
-    ln (g, cx - 46, gy, cx + 46, gy, 1.4f);
-    auto soil = rectPath (cx - 46, gy, 92.f, which == 1 ? 24.f : 36.f); hatch (g, soil, 3.5f, 0.5f, pale);
     if (which == 1)
     {
+        ln (g, cx - 46, gy, cx + 46, gy, 1.4f);
+        hatch (g, rectPath (cx - 46, gy, 92.f, 24.f), 3.5f, 0.5f, pale);
         for (float x : { cx - 30.f, cx + 30.f })
         {
             cutRect (g, x - 7, gy, 14, 20, 2.2f);
@@ -313,14 +340,18 @@ static void fig6 (Graphics& g, int which, float cx, float cy)
     }
     else
     {
-        const float rc = 30.f, ccy = gy + 4.f;
-        Path inner; inner.addEllipse (cx - rc, ccy - rc, 2 * rc, 2 * rc);
-        g.setColour (paper); g.fillPath (inner);
-        Path ring; ring.setUsingNonZeroWinding (false); ring.addEllipse (cx - rc - 3.4f, ccy - rc - 3.4f, 2 * rc + 6.8f, 2 * rc + 6.8f); ring.addEllipse (cx - rc, ccy - rc, 2 * rc, 2 * rc);
-        hatch (g, ring, 2.f, 0.6f, ink); g.setColour (ink); g.strokePath (ring, PathStrokeType (1.1f));
-        ln (g, cx - 46, gy, cx - rc - 3.4f, gy, 1.4f); ln (g, cx + rc + 3.4f, gy, cx + 46, gy, 1.4f);
-        for (float x = cx - 44; x < cx + 44; x += 8) { if (std::abs (x - cx) < 28.f) continue; ln (g, x, gy, x - 2, gy - 6, 0.8f); }
-        dimV (g, cx - 44, gy, gy + 34, "2 800");
+        ln (g, cx - 50, gy, cx + 50, gy, 1.4f);
+        hatch (g, rectPath (cx - 50, gy, 100.f, 36.f), 3.5f, 0.5f, pale);
+        ln (g, cx - 50, gy + 36, cx + 50, gy + 36, 0.5f, pale);
+        cutRect (g, cx - 24, gy - 8, 34, 30, 2.4f);                            // footing ring with its plinth
+        cutRect (g, cx + 10, gy, 40, 6, 2.4f);                                 // floor slab
+        const float tilt = 33.5f * PI / 180.f, L = 46.f, x0 = cx - 12, yw = gy - 8, th = 10.f;      // shell wall: the tangent of the sphere at its foot
+        const float tx = x0 + L * std::sin (tilt), ty = yw - L * std::cos (tilt);
+        Path w; w.startNewSubPath (x0, yw); w.lineTo (tx, ty); w.lineTo (tx + th * 0.3f, ty + 3); w.lineTo (tx + th * 0.65f, ty - 2); w.lineTo (tx + th, ty); w.lineTo (x0 + th, yw); w.closeSubPath();
+        g.setColour (paper); g.fillPath (w); honeycomb (g, w, 1.9f, tilt, x0 + th / 2, yw, 0.5f, ink);
+        ln (g, x0 + 0.9f, yw, tx + 0.9f, ty + 0.5f, 1.8f); ln (g, x0 + th - 0.9f, yw, tx + th - 0.9f, ty + 0.5f, 1.8f);
+        g.setColour (ink); g.strokePath (w, PathStrokeType (0.9f));
+        dimV (g, cx - 38, gy - 8, gy + 22, "2 100");
     }
 }
 
@@ -338,14 +369,15 @@ void drawPlate (Graphics& g, int which)
 
     fig1 (g, which);
     const float cy = 340.f;
-    fig2 (g, which, 88.f, cy); fig3 (g, 224.f, cy); fig4 (g, 360.f, cy); fig5 (g, 496.f, cy); fig6 (g, which, 632.f, cy);
+    fig2 (g, which, 88.f, cy); fig3 (g, which, 224.f, cy); fig4 (g, 360.f, cy); fig5 (g, 496.f, cy); fig6 (g, which, 632.f, cy);
 
     // caption
     const String cap = naro
-        ? String::fromUTF8 ("Фиг. 1. Продольный разрез купола на здании. Фиг. 2. Вид сверху с кольцом фланца. Фиг. 3. Сечение по ab. Фиг. 4. Узел крепления купола к фланцу в увеличенном масштабе. Фиг. 5. Схема панелей оболочки. Фиг. 6. Ограждение на столбах.")
-        : String::fromUTF8 ("Фиг. 1. Продольный разрез шара, заглублённого в грунт. Фиг. 2. Вид сверху. Фиг. 3. Сечение по ab. Фиг. 4. Узел стыка оболочки в увеличенном масштабе. Фиг. 5. Схема панелей оболочки. Фиг. 6. Заглубление шара в грунт.");
-    g.setColour (ink); g.setFont (serif (12.5f, Font::bold));
-    g.drawFittedText (cap, Rectangle<int> (34, 398, kPlateW - 68, 52), Justification::centred, 3, 1.f);
+        ? String::fromUTF8 ("Фиг. 1 — продольный разрез купола на здании; 2 — вид сверху с кольцом фланца; 3 — сечение по ab; 4 — узел крепления купола к фланцу (увеличено); 5 — сотовая панель оболочки; 6 — ограждение.")
+        : String::fromUTF8 ("Фиг. 1 — продольный разрез шара на фундаментном кольце; 2 — вид сверху; 3 — сечение по ab; 4 — узел крепления оболочки к кольцу (увеличено); 5 — сотовая панель оболочки; 6 — фундаментное кольцо.");
+    g.setColour (grey); g.setFont (serif (10.5f));
+    g.drawFittedText (cap, Rectangle<int> (45, 402, kPlateW - 90, 34), Justification::centred, 3, 1.f);
+    g.setColour (ink);
     g.setFont (serif (13.5f, Font::bold | Font::italic));
     g.drawText (String::fromUTF8 ("Свёрточный ревербератор на основе импульсной характеристики системы ПРО А-35."), Rectangle<int> (20, 460, kPlateW - 40, 20), Justification::centred);
 }

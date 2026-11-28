@@ -179,7 +179,7 @@ function frame() {
   { // page title: top centre of the window, in screen pixels
     const dp = canvas.width / window.innerWidth, fs = (mobile ? 30 : 36) * dp;
     g.setTransform(1, 0, 0, 1, 0, 0); g.textAlign = 'left'; g.fillStyle = INK; g.font = `bold ${fs}px ${FONT}`;
-    const tw = g.measureText('RADAR').width, sw = fs * 0.75, gx = (canvas.width - tw - sw) / 2, namesTop = OY + 41 * K, by = Math.max(fs * 0.9, namesTop / 2 + fs * 0.35);   // vertically midway between the window top and the site names
+    const tw = g.measureText('RADAR').width, sw = fs * 0.75, gx = (canvas.width - tw - sw) / 2, namesTop = OY + 27 * K, by = Math.max(fs * 0.9, namesTop / 2 + fs * 0.35);   // vertically midway between the window top and the site names
     g.fillText('RADAR', gx, by);
     const cx = gx + tw + fs * 0.45, cy = by - fs * 0.33; g.fillStyle = '#c8372d'; g.beginPath();
     for (let k = 0; k < 10; k++) { const an = -Math.PI / 2 + k * Math.PI / 5, rr = (k % 2 ? 0.17 : 0.34) * fs; g[k ? 'lineTo' : 'moveTo'](cx + rr * Math.cos(an), cy + rr * Math.sin(an)); }
@@ -190,9 +190,9 @@ function frame() {
   g.font = `bold 15px ${FONT}`;
   const ws = NAMES.map((n) => g.measureText(n).width), gap = 26; let x = mid - (ws[0] + ws[1] + gap) / 2;
   for (let i = 0; i < 2; i++) {
-    nameRect[i] = [x - 8, 34, ws[i] + 16, 24];
-    g.fillStyle = i === which ? INK : PALE; g.fillText(NAMES[i], x, 52);
-    if (i === which) g.fillRect(x, 56, ws[i], 1.4);
+    nameRect[i] = [x - 8, 22, ws[i] + 16, 24];
+    g.fillStyle = i === which ? INK : PALE; g.fillText(NAMES[i], x, 38);
+    if (i === which) g.fillRect(x, 42, ws[i], 1.4);
     x += ws[i] + gap;
   }
   requestAnimationFrame(frame);

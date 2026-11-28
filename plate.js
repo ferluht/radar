@@ -163,7 +163,7 @@ function drawPlate(ctx, which, mobile = false, bg = true) {
       const x0 = sg < 0 ? cx - ao - 4 : cx + ai - 5;
       cutRect(x0, DUB_CUT, ao - ai + 9, fb - DUB_CUT, 2.4);
     }
-    cutRect(cx - ai + 5, GY, 2 * (ai - 5), 5, 2.4);                // floor slab between the footings
+    ln(cx - ai + 5, GY, cx + ai - 5, GY, 1.5);                               // the ground line continues between the footings
   }
   dashdot(cx, 70, cx, naro ? 252 : 258);
   const scale = naro ? 30000 / (2 * R) : 18000 / (2 * R);

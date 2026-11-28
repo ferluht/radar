@@ -34,12 +34,12 @@ function drawPlate(ctx, which) {
   };
   const dimH = (x1, x2, y, txt) => {
     ln(x1, y, x2, y, 0.7); arrow(x1, y, -1, 0); arrow(x2, y, 1, 0);
-    ctx.fillStyle = INK; font(9.5); ctx.textAlign = 'center'; ctx.fillText(txt, (x1 + x2) / 2, y - 3);
+    ctx.fillStyle = INK; font(9.5); ctx.textAlign = 'center'; ctx.fillText('~' + txt, (x1 + x2) / 2, y - 3);
   };
   const dimV = (x, y1, y2, txt) => {
     ln(x, y1, x, y2, 0.7); arrow(x, y1, 0, -1); arrow(x, y2, 0, 1);
     ctx.save(); ctx.translate(x - 2, (y1 + y2) / 2); ctx.rotate(-PI / 2);
-    ctx.fillStyle = INK; font(9.5); ctx.textAlign = 'center'; ctx.fillText(txt, 0, -3); ctx.restore();
+    ctx.fillStyle = INK; font(9.5); ctx.textAlign = 'center'; ctx.fillText('~' + txt, 0, -3); ctx.restore();
   };
   const figTitle = (cx, y, n) => { ctx.fillStyle = INK; font(11.5, 'bold'); ctx.textAlign = 'center'; ctx.fillText('Фиг. ' + n + '.', cx, y + 11); };
   const spruce = (x, base, h, line) => {
@@ -69,19 +69,40 @@ function drawPlate(ctx, which) {
       ln(x - 1.5, yy - 1.5, x + 1.5, yy + 1.5, 0.5, GREY); ln(x - 1.5, yy + 1.5, x + 1.5, yy - 1.5, 0.5, GREY);
     }
   };
-  const domeSection = (cx, cy, R, t, cutY) => {
-    const ph = Math.asin(Math.max(-1, Math.min(1, (cutY - cy) / R))), Ri = R - t;
-    ctx.save(); ctx.beginPath(); ctx.rect(0, 0, PLATE_W, cutY); ctx.clip(); ctx.beginPath(); ctx.arc(cx, cy, Ri, 0, 2 * PI); ctx.clip();
-    ctx.strokeStyle = PALE; ctx.lineWidth = 0.5;
-    for (let k = 1; k < 8; k++) { const rx = Ri * Math.cos(k * PI / 8); ctx.beginPath(); ctx.ellipse(cx, cy, Math.abs(rx), Ri, 0, 0, 2 * PI); ctx.stroke(); }
-    for (let k = -3; k <= 3; k++) { const a = k * PI / 8, rx = Ri * Math.cos(a), yy = cy - Ri * Math.sin(a); ctx.beginPath(); ctx.ellipse(cx, yy, rx, rx * 0.14, 0, 0, PI); ctx.stroke(); }
-    ctx.restore();
-    const ring = new Path2D();
-    for (let i = 0; i <= 90; i++) { const th = -ph + (PI + 2 * ph) * i / 90; const x = cx + R * Math.cos(th), y = cy - R * Math.sin(th); if (i === 0) ring.moveTo(x, y); else ring.lineTo(x, y); }
-    for (let i = 90; i >= 0; i--) { const th = -ph + (PI + 2 * ph) * i / 90; ring.lineTo(cx + Ri * Math.cos(th), cy - Ri * Math.sin(th)); }
+  // honeycomb of hexagonal cells (pointy-top, circumradius r) filling the clip region; the grid is rotated by ang around (px,py)
+  const honeycomb = (p, bb, r, ang = 0, px = 0, py = 0, w = 0.45, c = GREY) => {
+    ctx.save(); ctx.clip(p); ctx.translate(px, py); ctx.rotate(ang); ctx.translate(-px, -py);
+    ctx.strokeStyle = c; ctx.lineWidth = w; ctx.beginPath();
+    const dx = Math.sqrt(3) * r, dy = 1.5 * r, ext = Math.hypot(bb[2], bb[3]) + 2 * r;
+    const x0 = px - ext, y0 = py - ext;
+    for (let row = 0; row * dy < 2 * ext; row++) for (let col = 0; col * dx < 2 * ext; col++) {
+      const hx = x0 + col * dx + (row & 1 ? dx / 2 : 0), hy = y0 + row * dy;
+      for (let k = 0; k < 6; k++) { const a = PI / 6 + k * PI / 3 - PI / 3; const X = hx + r * Math.cos(a), Y = hy + r * Math.sin(a); if (k === 0) ctx.moveTo(X, Y); else ctx.lineTo(X, Y); }
+      ctx.closePath();
+    }
+    ctx.stroke(); ctx.restore();
+  };
+
+  // shell of a sphere (centre cx,cy, outer radius R, thickness t) cut by the horizontal plane y = cutY; both ends are horizontal
+  const domeSection = (cx, cy, R, t, cutY, lines = true, fill = true) => {
+    const Ri = R - t, d = cutY - cy, po = Math.asin(Math.max(-1, Math.min(1, d / R))), pi_ = Math.asin(Math.max(-1, Math.min(1, d / Ri)));
+    if (lines || fill) {
+      ctx.save(); ctx.beginPath(); ctx.rect(0, 0, PLATE_W, cutY); ctx.clip(); ctx.beginPath(); ctx.arc(cx, cy, Ri, 0, 2 * PI); ctx.clip();
+      if (fill) { ctx.fillStyle = PAPER; ctx.fillRect(0, 0, PLATE_W, PLATE_H); }
+      if (lines) {
+        ctx.strokeStyle = PALE; ctx.lineWidth = 0.5;
+        for (let k = 1; k < 8; k++) { const rx = Ri * Math.cos(k * PI / 8); ctx.beginPath(); ctx.ellipse(cx, cy, Math.abs(rx), Ri, 0, 0, 2 * PI); ctx.stroke(); }
+        for (let k = -3; k <= 3; k++) { const a = k * PI / 8, rx = Ri * Math.cos(a), yy = cy - Ri * Math.sin(a); ctx.beginPath(); ctx.ellipse(cx, yy, rx, rx * 0.14, 0, 0, PI); ctx.stroke(); }
+      }
+      ctx.restore();
+    }
+    const ring = new Path2D(), N = 90;
+    for (let i = 0; i <= N; i++) { const th = -po + (PI + 2 * po) * i / N; const x = cx + R * Math.cos(th), y = cy - R * Math.sin(th); if (i === 0) ring.moveTo(x, y); else ring.lineTo(x, y); }
+    for (let i = N; i >= 0; i--) { const th = -pi_ + (PI + 2 * pi_) * i / N; ring.lineTo(cx + Ri * Math.cos(th), cy - Ri * Math.sin(th)); }
     ring.closePath(); ctx.fillStyle = PAPER; ctx.fill(ring); hatch(ring, [cx - R, cy - R, 2 * R, 2 * R], 2.2, 0.6, INK);
     ctx.strokeStyle = INK; ctx.lineWidth = 1.2; ctx.stroke(ring);
   };
+  const DUB_CUT = GY - 10;                                       // where the Dubna sphere stands on its foundation ring
 
   // ---------------------------------------------------------------- page
   ctx.fillStyle = PAPER; ctx.fillRect(0, 0, PLATE_W, PLATE_H);
@@ -119,26 +140,21 @@ function drawPlate(ctx, which) {
     cutRect(450, 200, 42, 4); cutRect(487, 200, 5, GY - 200);
     ctx.fillStyle = PAPER; ctx.fillRect(450, 204, 37, GY - 204); ln(450, 204, 450, GY, 1);
     cutRect(cx - 63 - 8, top - 6 - 5, 16, 5, 2); cutRect(cx + 63 - 8, top - 6 - 5, 16, 5, 2);
-    domeSection(cx, cy, R, 3.4, top - 6);
+    domeSection(cx, cy, R, 3.4, top - 6, true, false);
   } else {
-    const Ri = R - 3.4, inner = ellP(cx, cy, Ri, Ri);
-    ctx.fillStyle = PAPER; ctx.fill(inner);
-    ctx.save(); ctx.beginPath(); ctx.rect(0, GY, PLATE_W, 60); ctx.clip(); ctx.clip(inner); ctx.strokeStyle = PALE; ctx.lineWidth = 0.5;
-    for (let k = 1; k < 8; k++) { const rx = Ri * Math.cos(k * PI / 8); ctx.beginPath(); ctx.ellipse(cx, cy, Math.abs(rx), Ri, 0, 0, 2 * PI); ctx.stroke(); }
-    ctx.restore();
-    domeSection(cx, cy, R, 3.4, GY);
-    const low = new Path2D(), ph = Math.asin((GY - cy) / R);
-    for (let i = 0; i <= 60; i++) { const th = -ph - (PI - 2 * ph) * i / 60; const x = cx + R * Math.cos(th), y = cy - R * Math.sin(th); if (i === 0) low.moveTo(x, y); else low.lineTo(x, y); }
-    for (let i = 60; i >= 0; i--) { const th = -ph - (PI - 2 * ph) * i / 60; low.lineTo(cx + Ri * Math.cos(th), cy - Ri * Math.sin(th)); }
-    low.closePath(); ctx.fillStyle = PAPER; ctx.fill(low); hatch(low, [cx - R, GY, 2 * R, R + 30], 2.2, 0.6, INK); ctx.strokeStyle = INK; ctx.lineWidth = 1.2; ctx.stroke(low);
-    for (let x = cx - R - 26; x < cx + R + 26; x += 7) {
-      if (x > cx - R * 0.98 && x < cx + R * 0.98) continue;
-      const h = 3 + (hsh(Math.floor(x) * 5) % 5); ln(x, GY, x - 2, GY - h, 0.8); ln(x, GY, x + 1, GY - h - 1, 0.8);
+    // the sphere stands on a ring foundation; nothing of it is buried
+    const Rd = R - 3.4, d = DUB_CUT - cy, ao = R * Math.cos(Math.asin(d / R)), ai = Rd * Math.cos(Math.asin(d / Rd));
+    const fb = GY + 14;                                          // bottom of the footing
+    domeSection(cx, cy, R, 3.4, DUB_CUT, true, true);
+    ctx.fillStyle = PAPER; ctx.fillRect(cx - ai, DUB_CUT - 0.5, 2 * ai, GY - DUB_CUT + 0.5);   // the hall behind the section hides the forest
+    for (const sg of [-1, 1]) {
+      const x0 = sg < 0 ? cx - ao - 4 : cx + ai - 5;
+      cutRect(x0, DUB_CUT, ao - ai + 9, fb - DUB_CUT, 2.4);
     }
-    spruce(cx - R + 6, GY + 2, 58, INK); spruce(cx + R - 8, GY + 2, 66, INK); leafy(cx + R + 26, GY + 2, 48, INK); spruce(cx - R - 30, GY + 2, 60, INK);
+    cutRect(cx - ai + 5, GY, 2 * (ai - 5), 5, 2.4);                // floor slab between the footings
   }
   dashdot(cx, 66, cx, naro ? 252 : 258);
-  const scale = naro ? 18000 / (2 * 62.9) : 18000 / (2 * R);
+  const scale = naro ? 30000 / (2 * R) : 18000 / (2 * R);
   const xl = cx - R, xr = cx + R;
   ln(xl, cy, xl, 63, 0.5, PALE); ln(xr, cy, xr, 63, 0.5, PALE);
   dimH(xl, xr, 66, num(2 * R * scale));
@@ -150,8 +166,9 @@ function drawPlate(ctx, which) {
     for (const x of xs) ln(x, GY + 18, x, 258, 0.5, PALE);
     for (let i = 0; i < 3; i++) dimH(xs[i], xs[i + 1], 256, num((xs[i + 1] - xs[i]) * scale));
   } else {
-    ln(cx + R + 4, gb, 540, gb, 0.5, PALE); ln(cx + R + 4, GY, 540, GY, 0.5, PALE);
-    dimV(536, GY, cy + R, num((cy + R - GY) * scale));
+    const d = DUB_CUT - cy, ao = R * Math.cos(Math.asin(d / R)), xl2 = cx - ao - 4, xr2 = cx + ao + 4;
+    ln(xl2, GY + 16, xl2, 258, 0.5, PALE); ln(xr2, GY + 16, xr2, 258, 0.5, PALE);
+    dimH(xl2, xr2, 256, num((xr2 - xl2) * scale));
   }
 
   // ---------------------------------------------------------------- Fig. 2..6
@@ -169,49 +186,63 @@ function drawPlate(ctx, which) {
     dashdot(cx2 - 60, cyr, cx2 + 60, cyr); dashdot(cx2, cyr - 56, cx2, cyr + 56);
     ctx.fillStyle = INK; font(11, 'italic'); ctx.textAlign = 'center'; ctx.fillText('a', cx2 - 66, cyr - 6); ctx.fillText('b', cx2 + 66, cyr - 6);
   }
-  { // Fig. 3: section ab
-    const cx3 = 224, R3 = 44, Ri3 = 40, yb = cyr + 8; figTitle(cx3, 270, 3);
-    const ring = new Path2D();
-    for (let i = 0; i <= 60; i++) { const th = PI * i / 60, x = cx3 + R3 * Math.cos(th), y = yb - R3 * Math.sin(th); if (i === 0) ring.moveTo(x, y); else ring.lineTo(x, y); }
-    for (let i = 60; i >= 0; i--) { const th = PI * i / 60; ring.lineTo(cx3 + Ri3 * Math.cos(th), yb - Ri3 * Math.sin(th)); }
-    ring.closePath(); ctx.fillStyle = PAPER; ctx.fill(ring); hatch(ring, [cx3 - R3, yb - R3, 2 * R3, R3], 2.2, 0.6, INK); ctx.strokeStyle = INK; ctx.lineWidth = 1.2; ctx.stroke(ring);
-    for (let k = 1; k < 6; k++) {
-      const th = PI * k / 6, x = cx3 + Ri3 * Math.cos(th), y = yb - Ri3 * Math.sin(th);
-      ctx.save(); ctx.translate(x, y); ctx.rotate(PI / 2 - th);
-      const rb = rectP(-1.8, 0, 3.6, 6); ctx.fillStyle = PAPER; ctx.fill(rb); hatch(rb, [-1.8, 0, 3.6, 6], 1.8, 0.5, GREY); ctx.strokeStyle = INK; ctx.lineWidth = 0.8; ctx.stroke(rb); ctx.restore();
-    }
-    ln(cx3 - R3 - 8, yb, cx3 + R3 + 8, yb, 0.8); dashdot(cx3, cyr - 46, cx3, cyr + 30);
-    ctx.fillStyle = INK; font(11, 'italic'); ctx.textAlign = 'center'; ctx.fillText('a b', cx3, cyr + 25);
+  { // Fig. 3: section ab (the same truncated sphere as Fig. 1, on a smaller scale)
+    const cx3 = 224, R3 = 41, yb = cyr + 14; figTitle(cx3, 270, 3);
+    const dN = (naro ? (170 - 6 - 144) / 66 : (DUB_CUT - 174) / 76) * R3;   // the centre sits dN above the cut plane
+    const c3 = yb - dN;
+    domeSection(cx3, c3, R3, 2.6, yb, false, false);
+    const ao = R3 * Math.cos(Math.asin(dN / R3));
+    for (const sg of [-1, 1]) cutRect(sg < 0 ? cx3 - ao - 4 : cx3 + ao - 8, yb, 12, 5, 2);
+    ln(cx3 - R3 - 10, yb + 5, cx3 + R3 + 10, yb + 5, 0.8);
+    dashdot(cx3, c3 - R3 - 6, cx3, yb + 14);
+    ctx.fillStyle = INK; font(11, 'italic'); ctx.textAlign = 'center';
+    ctx.fillText('a', cx3 - R3 - 17, yb + 9); ctx.fillText('b', cx3 + R3 + 17, yb + 9);
   }
-  { // Fig. 4: flange / joint detail
-    const cx4 = 360, y0 = cyr + 22; figTitle(cx4, 270, 4);
-    cutRect(cx4 - 56, y0 - 14, 112, 14, 2.8); cutRect(cx4 - 40, y0 - 24, 80, 10, 2.4);
-    for (const s of [-1, 1]) {
-      const bx = cx4 + s * 28; ctx.fillStyle = PAPER; ctx.fillRect(bx - 2.5, y0 - 31, 5, 38); ctx.strokeStyle = INK; ctx.lineWidth = 0.9;
-      ctx.strokeRect(bx - 2.5, y0 - 31, 5, 38); ctx.strokeRect(bx - 6, y0 - 36, 12, 5); ctx.strokeRect(bx - 6, y0 + 6, 12, 5); dashdot(bx, y0 - 44, bx, y0 + 18);
+  { // Fig. 4: joint of the shell with its ring (enlarged)
+    const cx4 = 360, y0 = cyr + 26; figTitle(cx4, 270, 4);
+    cutRect(cx4 - 58, y0 - 14, 116, 14, 2.8);                       // concrete ring beam
+    cutRect(cx4 - 34, y0 - 20, 68, 6, 2.2);                         // ring flange
+    cutRect(cx4 - 34, y0 - 26, 68, 6, 2.2);                         // flange of the shell
+    const wall = new Path2D(); wall.moveTo(cx4 - 6, y0 - 26); wall.lineTo(cx4 - 6, y0 - 70); wall.lineTo(cx4 - 2, y0 - 73); wall.lineTo(cx4 + 2, y0 - 67); wall.lineTo(cx4 + 6, y0 - 70); wall.lineTo(cx4 + 6, y0 - 26); wall.closePath();
+    ctx.fillStyle = PAPER; ctx.fill(wall); honeycomb(wall, [cx4 - 6, y0 - 73, 12, 47], 2.1, 0, cx4, y0 - 50, 0.5, INK);   // honeycomb core between two skins
+    ln(cx4 - 5, y0 - 26, cx4 - 5, y0 - 70.5, 2, INK); ln(cx4 + 5, y0 - 26, cx4 + 5, y0 - 70.5, 2, INK);                    // the two glass-fibre skins
+    ctx.strokeStyle = INK; ctx.lineWidth = 0.9; ctx.stroke(wall);
+    ctx.fillStyle = INK;                                           // welds
+    for (const s of [-1, 1]) { ctx.beginPath(); ctx.moveTo(cx4 + s * 6, y0 - 26); ctx.lineTo(cx4 + s * 6, y0 - 38); ctx.lineTo(cx4 + s * 13, y0 - 26); ctx.closePath(); ctx.fill(); }
+    for (const s of [-1, 1]) {                                      // bolts
+      const bx = cx4 + s * 22;
+      ctx.fillStyle = PAPER; ctx.fillRect(bx - 2.2, y0 - 31, 4.4, 36); ctx.strokeStyle = INK; ctx.lineWidth = 0.9; ctx.strokeRect(bx - 2.2, y0 - 31, 4.4, 36);
+      ctx.fillRect(bx - 5.5, y0 - 31 - 4, 11, 4); ctx.strokeRect(bx - 5.5, y0 - 31 - 4, 11, 4);
+      ctx.fillRect(bx - 5.5, y0 + 5, 11, 4); ctx.strokeRect(bx - 5.5, y0 + 5, 11, 4);
+      dashdot(bx, y0 - 42, bx, y0 + 15);
     }
-    const wall = new Path2D(); wall.moveTo(cx4 - 4, y0 - 24); wall.lineTo(cx4 + 3, y0 - 24); wall.lineTo(cx4 + 10, y0 - 70); wall.lineTo(cx4 + 3, y0 - 70); wall.closePath();
-    ctx.fillStyle = PAPER; ctx.fill(wall); hatch(wall, [cx4 - 4, y0 - 70, 14, 46], 2, 0.55, INK); ctx.strokeStyle = INK; ctx.lineWidth = 1.1; ctx.stroke(wall);
-    ln(cx4 + 2, y0 - 72, cx4 + 11, y0 - 72, 0.8); ln(cx4 + 4, y0 - 76, cx4 + 13, y0 - 66, 0.8);
-    dimV(cx4 - 66, y0 - 14, y0, '60'); dimH(cx4 - 28, cx4 + 28, y0 + 22, '420');
+    dashdot(cx4, y0 - 82, cx4, y0 + 15);
+    dimV(cx4 + 72, y0 - 14, y0, '60'); dimH(cx4 - 22, cx4 + 22, y0 + 22, '420');
   }
-  { // Fig. 5: panel net
-    const cx5 = 496, R5 = 44; figTitle(cx5, 270, 5);
-    const v = [], w = [];
-    for (let i = 0; i < 6; i++) { const a = i * PI / 3; v.push([cx5 + R5 * Math.cos(a), cyr + R5 * Math.sin(a)]); w.push([cx5 + R5 * 0.5 * Math.cos(a + PI / 6), cyr + R5 * 0.5 * Math.sin(a + PI / 6)]); }
-    for (let i = 0; i < 6; i++) {
-      const j = (i + 1) % 6;
-      ln(v[i][0], v[i][1], v[j][0], v[j][1], 1.2); ln(cx5, cyr, v[i][0], v[i][1], 0.6, GREY);
-      ln(w[i][0], w[i][1], v[i][0], v[i][1], 0.5, GREY); ln(w[i][0], w[i][1], v[j][0], v[j][1], 0.5, GREY); ln(w[i][0], w[i][1], w[j][0], w[j][1], 0.5, GREY);
-    }
-    const t = new Path2D(); t.moveTo(cx5, cyr); t.lineTo(v[0][0], v[0][1]); t.lineTo(w[0][0], w[0][1]); t.closePath(); hatch(t, [cx5, cyr - 20, R5, 40], 2, 0.5, INK);
-    dimH(v[3][0], v[0][0], cyr + R5 * 0.866 + 10, '1 800');
+  { // Fig. 5: a panel is a sector of the sphere: a trapezoid with arched sides; sandwich of two skins and a honeycomb core (the upper skin cut away)
+    const cx5 = 496, topY = cyr - 26, botY = cyr + 26, tw = 16, bw = 36; figTitle(cx5, 270, 5);
+    const P = new Path2D();
+    P.moveTo(cx5 - tw, topY); P.quadraticCurveTo(cx5, topY - 4, cx5 + tw, topY);
+    P.quadraticCurveTo(cx5 + (tw + bw) / 2 + 6, (topY + botY) / 2, cx5 + bw, botY);
+    P.quadraticCurveTo(cx5, botY + 6, cx5 - bw, botY);
+    P.quadraticCurveTo(cx5 - (tw + bw) / 2 - 6, (topY + botY) / 2, cx5 - tw, topY); P.closePath();
+    ctx.fillStyle = PAPER; ctx.fill(P);
+    honeycomb(P, [cx5 - bw, topY - 4, 2 * bw, botY - topY + 10], 3.4, 0, cx5, cyr);
+    // the upper skin covers the top part: hatched, separated from the cells by a torn edge
+    const tear = []; for (let i = 0; i <= 12; i++) { const x = cx5 - 44 + i * 88 / 12; tear.push([x, cyr + 1 - (x - (cx5 - 44)) * 0.12 + (i & 1 ? 2.5 : -2.5)]); }
+    const skin = new Path2D(); skin.moveTo(cx5 - 44, topY - 12); skin.lineTo(cx5 + 44, topY - 12); for (let i = 12; i >= 0; i--) skin.lineTo(tear[i][0], tear[i][1]); skin.closePath();
+    ctx.save(); ctx.clip(P); ctx.fillStyle = PAPER; ctx.fill(skin); ctx.restore();
+    ctx.save(); ctx.clip(P); hatch(skin, [cx5 - 44, topY - 12, 88, 70], 2.6, 0.4, GREY, true); ctx.restore();
+    ctx.save(); ctx.clip(P); ctx.strokeStyle = INK; ctx.lineWidth = 0.9; ctx.beginPath(); tear.forEach((q, i) => i ? ctx.lineTo(q[0], q[1]) : ctx.moveTo(q[0], q[1])); ctx.stroke(); ctx.restore();
+    ctx.strokeStyle = INK; ctx.lineWidth = 1.3; ctx.stroke(P);
+    dashdot(cx5, topY - 10, cx5, botY + 12);
+    dimH(cx5 - bw, cx5 + bw, botY + 14, '1 800'); dimV(cx5 + 54, topY, botY, '3 200');
   }
-  { // Fig. 6: fence post / burial detail
+  { // Fig. 6: fence post (Naro-Fominsk) / footing of the sphere (Dubna)
     const cx6 = 632, gy = cyr + 18; figTitle(cx6, 270, 6);
-    ln(cx6 - 46, gy, cx6 + 46, gy, 1.4);
-    const sh = naro ? 24 : 36; hatch(rectP(cx6 - 46, gy, 92, sh), [cx6 - 46, gy, 92, sh], 3.5, 0.5, PALE);
     if (naro) {
+      ln(cx6 - 46, gy, cx6 + 46, gy, 1.4);
+      hatch(rectP(cx6 - 46, gy, 92, 24), [cx6 - 46, gy, 92, 24], 3.5, 0.5, PALE);
       for (const x of [cx6 - 30, cx6 + 30]) {
         cutRect(x - 7, gy, 14, 20, 2.2); ctx.fillStyle = PAPER; ctx.fillRect(x - 2.5, gy - 52, 5, 52); ctx.strokeStyle = INK; ctx.lineWidth = 1; ctx.strokeRect(x - 2.5, gy - 52, 5, 52);
         ln(x, gy - 52, x + 7, gy - 59, 1); ln(x, gy - 52, x - 7, gy - 59, 1);
@@ -219,22 +250,29 @@ function drawPlate(ctx, which) {
       for (const y of [gy - 44, gy - 34, gy - 24]) wire(cx6 - 30, cx6 + 30, y);
       dimV(cx6 - 40, gy - 52, gy, '2 400');
     } else {
-      const rc = 30, ccy = gy + 4, inner = ellP(cx6, ccy, rc, rc); ctx.fillStyle = PAPER; ctx.fill(inner);
-      const ring = new Path2D(); ring.ellipse(cx6, ccy, rc + 3.4, rc + 3.4, 0, 0, 2 * PI); ring.moveTo(cx6 + rc, ccy); ring.ellipse(cx6, ccy, rc, rc, 0, 0, 2 * PI);
-      hatch(ring, [cx6 - rc - 4, ccy - rc - 4, 2 * rc + 8, 2 * rc + 8], 2, 0.6, INK, false, 'evenodd'); ctx.strokeStyle = INK; ctx.lineWidth = 1.1; ctx.stroke(ring);
-      ln(cx6 - 46, gy, cx6 - rc - 3.4, gy, 1.4); ln(cx6 + rc + 3.4, gy, cx6 + 46, gy, 1.4);
-      for (let x = cx6 - 44; x < cx6 + 44; x += 8) { if (Math.abs(x - cx6) < 28) continue; ln(x, gy, x - 2, gy - 6, 0.8); }
-      dimV(cx6 - 44, gy, gy + 34, '2 800');
+      ln(cx6 - 50, gy, cx6 + 50, gy, 1.4);
+      hatch(rectP(cx6 - 50, gy, 100, 36), [cx6 - 50, gy, 100, 36], 3.5, 0.5, PALE);
+      ln(cx6 - 50, gy + 36, cx6 + 50, gy + 36, 0.5, PALE);
+      cutRect(cx6 - 24, gy - 8, 34, 30, 2.4);                         // footing ring with its plinth
+      cutRect(cx6 + 10, gy, 40, 6, 2.4);                              // floor slab
+      const tilt = 33.5 * PI / 180, L = 46, x0 = cx6 - 12, yw = gy - 8, th = 10;    // shell wall: the tangent of the sphere at its foot
+      const sn = Math.sin(tilt), cs = Math.cos(tilt), tx = x0 + L * sn, ty = yw - L * cs;
+      const w = new Path2D(); w.moveTo(x0, yw); w.lineTo(tx, ty); w.lineTo(tx + th * 0.3, ty + 3); w.lineTo(tx + th * 0.65, ty - 2); w.lineTo(tx + th, ty); w.lineTo(x0 + th, yw); w.closePath();
+      ctx.fillStyle = PAPER; ctx.fill(w); honeycomb(w, [x0, ty - 2, th + L * sn, L + 2], 1.9, tilt, x0 + th / 2, yw, 0.5, INK);
+      ln(x0 + 0.9 * cs, yw + 0.9 * sn * 0, tx + 0.9, ty + 0.5, 1.8, INK); ln(x0 + th - 0.9, yw, tx + th - 0.9, ty + 0.5, 1.8, INK);
+      ctx.strokeStyle = INK; ctx.lineWidth = 0.9; ctx.stroke(w);
+      dimV(cx6 - 38, gy - 8, gy + 22, '2 100');
     }
   }
 
   // ---------------------------------------------------------------- caption
   const cap = naro
-    ? 'Фиг. 1. Продольный разрез купола на здании. Фиг. 2. Вид сверху с кольцом фланца. Фиг. 3. Сечение по ab. Фиг. 4. Узел крепления купола к фланцу в увеличенном масштабе. Фиг. 5. Схема панелей оболочки. Фиг. 6. Ограждение на столбах.'
-    : 'Фиг. 1. Продольный разрез шара, заглублённого в грунт. Фиг. 2. Вид сверху. Фиг. 3. Сечение по ab. Фиг. 4. Узел стыка оболочки в увеличенном масштабе. Фиг. 5. Схема панелей оболочки. Фиг. 6. Заглубление шара в грунт.';
-  ctx.fillStyle = INK; font(12.5, 'bold'); ctx.textAlign = 'center';
-  { const maxW = PLATE_W - 68, words = cap.split(' '); let line = '', y = 408;
-    for (const wd of words) { const t = line ? line + ' ' + wd : wd; if (ctx.measureText(t).width > maxW && line) { ctx.fillText(line, PLATE_W / 2, y); y += 16; line = wd; } else line = t; }
+    ? 'Фиг. 1 — продольный разрез купола на здании; 2 — вид сверху с кольцом фланца; 3 — сечение по ab; 4 — узел крепления купола к фланцу (увеличено); 5 — сотовая панель оболочки; 6 — ограждение.'
+    : 'Фиг. 1 — продольный разрез шара на фундаментном кольце; 2 — вид сверху; 3 — сечение по ab; 4 — узел крепления оболочки к кольцу (увеличено); 5 — сотовая панель оболочки; 6 — фундаментное кольцо.';
+  ctx.fillStyle = GREY; font(10.5); ctx.textAlign = 'center';
+  { const maxW = PLATE_W - 90, words = cap.split(' '); let line = '', y = 414;
+    for (const wd of words) { const t = line ? line + ' ' + wd : wd; if (ctx.measureText(t).width > maxW && line) { ctx.fillText(line, PLATE_W / 2, y); y += 14; line = wd; } else line = t; }
     ctx.fillText(line, PLATE_W / 2, y); }
+  ctx.fillStyle = INK;
   font(13.5, 'bold italic'); ctx.fillText('Свёрточный ревербератор на основе импульсной характеристики системы ПРО А-35.', PLATE_W / 2, 474);
 }

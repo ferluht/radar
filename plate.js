@@ -293,7 +293,7 @@ function drawPlate(ctx, which, mobile = false, bg = true, bare = false) {   // b
     for (const wd of words) { const t = line ? line + ' ' + wd : wd; if (ctx.measureText(t).width > maxW && line) { ctx.fillText(line, W / 2, y); y += lh; line = wd; } else line = t; }
     ctx.fillText(line, W / 2, y);
   };
-  const ttl = 'Свёрточный ревербератор на основе импульсной характеристики системы ПРО А-35.';
+  const ttl = naro ? 'Свёрточный ревербератор на основе импульсной характеристики системы ПРО А-35.' : 'Свёрточный ревербератор на основе импульсной характеристики шара под Дубной.';
   if (mobile) {
     ctx.fillStyle = GREY; font(10.5, 'italic'); ctx.textAlign = 'center'; ctx.fillText(naro ? 'Лист 2. (Наро-Фоминск.)' : 'Лист 1. (Дубна.)', W / 2, 300);
     ctx.fillStyle = INK; font(13, 'bold italic'); wrap(ttl, W - 36, 322, 17); return;

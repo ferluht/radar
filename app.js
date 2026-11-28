@@ -122,14 +122,14 @@ function cachePlate() {
 }
 window.addEventListener('resize', layout);
 
-// Wavefronts are traced as rays: the source sits at the centre of the base (on the cut plane), every ray bounces specularly off the
+// Wavefronts are traced as rays: the source sits on the axis a little above the base, every ray bounces specularly off the
 // spherical shell and the floor, and a wave is the curve through the points all rays have reached after the same path length.
-const NRAY = 320, rayCache = {};
+const NRAY = 480, SRC_H = 7, rayCache = {};
 function tracePaths(w) {
   const D = plateInfo(w), cx = D.cx, cy = D.cy, Ri = D.ri, floor = D.cut, maxS = 4.7 * Ri, out = [];
   for (let k = 0; k < NRAY; k++) {
-    const th = 0.002 + (Math.PI - 0.004) * k / (NRAY - 1);
-    let x = cx, y = floor - 0.01, dx = Math.cos(th), dy = -Math.sin(th), s = 0;
+    const th = 2 * Math.PI * (k + 0.5) / NRAY;                                    // all directions: the downward rays are reflected by the floor
+    let x = cx, y = floor - SRC_H, dx = Math.cos(th), dy = -Math.sin(th), s = 0;
     const P = [[s, x, y]];
     for (let n = 0; n < 80 && s < maxS; n++) {
       const px = x - cx, py = y - cy, b = px * dx + py * dy, c = px * px + py * py - Ri * Ri, t = -b + Math.sqrt(Math.max(0, b * b - c));   // exit of the circle
@@ -170,7 +170,7 @@ function frame() {
     g.strokeStyle = `rgba(29,27,24,${0.8 * Math.exp(-0.7 * r.s / D.ri)})`;       // fades with the path travelled (about one half per wall hit)
     g.beginPath();
     for (let k = 0; k < paths.length; k++) { const q = pathAt(paths[k], r.s); if (k) g.lineTo(q[0], q[1]); else g.moveTo(q[0], q[1]); }
-    g.stroke();
+    g.closePath(); g.stroke();
   }
   g.restore(); g.setLineDash([]);
 

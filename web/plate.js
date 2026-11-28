@@ -23,7 +23,7 @@ function drawPaper(ctx, W, H, grains) {
   vg.addColorStop(0, 'rgba(96,74,32,0)'); vg.addColorStop(1, 'rgba(96,74,32,0.19)'); ctx.fillStyle = vg; ctx.fillRect(0, 0, W, H);
 }
 
-function drawPlate(ctx, which, mobile = false, bg = true) {
+function drawPlate(ctx, which, mobile = false, bg = true, bare = false) {   // bare: the drawing only, no labels, figure titles or captions
   const naro = which === 1;
   const font = (size, style = '') => { ctx.font = `${style} ${size}px ${FONT}`.trim(); };
   const ln = (x1, y1, x2, y2, w = 0.8, c = INK) => { ctx.strokeStyle = c; ctx.lineWidth = w; ctx.beginPath(); ctx.moveTo(x1, y1); ctx.lineTo(x2, y2); ctx.stroke(); };
@@ -127,12 +127,12 @@ function drawPlate(ctx, which, mobile = false, bg = true) {
   if (bg) drawPaper(ctx, W, H, mobile ? 800 : 2200);
   if (mobile) { ctx.save(); ctx.translate(-MOB_OX, 0); }
 
-  if (!mobile) { ctx.fillStyle = INK; font(11.5, 'italic'); ctx.textAlign = 'right'; }
-  if (!mobile) ctx.fillText(naro ? 'Лист 2. (Наро-Фоминск.)' : 'Лист 1. (Дубна.)', PLATE_W - 16, 26);
+  if (!mobile && !bare) { ctx.fillStyle = INK; font(11.5, 'italic'); ctx.textAlign = 'right'; }
+  if (!mobile && !bare) ctx.fillText(naro ? 'Лист 2. (Наро-Фоминск.)' : 'Лист 1. (Дубна.)', PLATE_W - 16, 26);
 
   // ---------------------------------------------------------------- Fig. 1
   const D = plateInfo(which), cx = D.cx, cy = D.cy, R = D.r;
-  if (!mobile) figTitle(80, 44, 1);
+  if (!mobile && !bare) figTitle(80, 44, 1);
   if (naro) { forest(24, 206, 3, 1, 38, 64, PALE); forest(500, 696, 9, 1, 38, 64, PALE); } else forest(24, 696, 5, 1.3, 40, 74, PALE);
   const gb = naro ? 244 : 250;
   hatch(rectP(22, GY, 676, gb - GY), [22, GY, 676, gb - GY], 4, 0.5, PALE);
@@ -283,6 +283,7 @@ function drawPlate(ctx, which, mobile = false, bg = true) {
   }
 
   if (mobile) ctx.restore();
+  if (bare) return;
   // ---------------------------------------------------------------- caption
   const cap = naro
     ? 'Фиг. 1 — продольный разрез купола на здании; 2 — вид сверху с кольцом фланца; 3 — сечение по ab; 4 — узел крепления купола к фланцу (увеличено); 5 — сотовая панель оболочки; 6 — ограждение.'

@@ -15,6 +15,12 @@
   .tools button:hover { background:#f3eed9; } .tools button:active, .tools button.hit { background:#d8d0b4; }
   .tools button.on { background:var(--ink); color:var(--paper); }
   .tools svg { width:26px; height:26px; fill:none; stroke:currentColor; stroke-width:1.8; stroke-linecap:round; stroke-linejoin:round; }
+  #panel { position:fixed; z-index:2; width:min(300px,calc(100vw - 32px)); padding:12px 14px; background:var(--paper); border:1.5px solid var(--ink); display:grid; gap:10px; font-size:13px; right:18px; top:118px; box-shadow:0 2px 12px rgba(60,45,10,.3); }
+  body.mobile #panel { right:auto; left:50%; transform:translateX(-50%); top:auto; bottom:78px; }
+  #panel[hidden] { display:none; }
+  #panel label { display:grid; gap:4px; font-weight:bold; }
+  #panel select { font:inherit; font-weight:normal; color:var(--ink); background:#f3eed9; border:1px solid var(--ink); border-radius:0; padding:5px 4px; min-width:0; width:100%; }
+  #panel p { margin:0; color:var(--grey); font-style:italic; font-size:12px; }
   #note { position:fixed; left:50%; bottom:84px; transform:translateX(-50%); max-width:min(560px,86vw); padding:8px 14px; font-size:13px; font-style:italic; text-align:center; color:var(--ink); background:var(--paper); border:1px solid var(--grey); opacity:0; pointer-events:none; transition:opacity .25s; }
   #note.show { opacity:1; }
   body:not(.mobile) #note { bottom:auto; top:110px; left:auto; right:16px; transform:none; max-width:300px; }
@@ -23,11 +29,17 @@
 <body>
 <canvas id="c"></canvas>
 <div class="tools">
+  <button id="cfg" title="Устройства ввода и вывода" aria-label="Устройства ввода и вывода"><svg viewBox="0 0 24 24"><path d="M4 7h10M18 7h2M4 17h2M10 17h10"/><circle cx="16" cy="7" r="2"/><circle cx="8" cy="17" r="2"/></svg></button>
   <button id="click" title="Щелчок" aria-label="Щелчок"><svg viewBox="0 0 24 24"><path d="M2 12h5l2-7 3 14 3-10 2 3h5"/></svg></button>
   <button id="mic" title="Включить микрофон" aria-label="Включить микрофон"><svg viewBox="0 0 24 24"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5.5 11a6.5 6.5 0 0 0 13 0M12 17.5V21M8.5 21h7"/></svg></button>
 </div>
+<div id="panel" hidden>
+  <label>Вход<select id="selIn"></select></label>
+  <label>Выход<select id="selOut"></select></label>
+  <p id="hint">Названия устройств появятся после первого включения микрофона.</p>
+</div>
 <div id="note"></div>
-<script src="plate.js?v=1795847924"></script>
-<script src="app.js?v=1795847924"></script>
+<script src="plate.js?v=1795848094"></script>
+<script src="app.js?v=1795848094"></script>
 </body>
 </html>

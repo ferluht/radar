@@ -43,18 +43,50 @@ let noteTimer = 0;
 function say(t) { const n = $('note'); n.textContent = t; n.classList.add('show'); clearTimeout(noteTimer); noteTimer = setTimeout(() => n.classList.remove('show'), 6000); }
 function setMic(on) { const b = $('mic'); b.classList.toggle('on', on); b.title = b.ariaLabel = on ? 'Выключить микрофон' : 'Включить микрофон'; }
 let micStream = null, micNode = null;
+const store = { get: (k) => { try { return localStorage.getItem(k) || ''; } catch (e) { return ''; } }, set: (k, v) => { try { localStorage.setItem(k, v); } catch (e) {} } };
+let inId = store.get('radar-in'), outId = store.get('radar-out');
+function stopMic() { if (micNode) { micNode.disconnect(); micStream.getTracks().forEach((t) => t.stop()); micNode = micStream = null; } setMic(false); }
+async function startMic() {
+  const audio = { echoCancellation: false, noiseSuppression: false, autoGainControl: false };
+  if (inId) audio.deviceId = { exact: inId };
+  try {
+    micStream = await navigator.mediaDevices.getUserMedia({ audio });
+  } catch (err) {
+    if (inId && err.name === 'OverconstrainedError') { inId = ''; store.set('radar-in', ''); micStream = await navigator.mediaDevices.getUserMedia({ audio: { ...audio, deviceId: undefined } }); }   // the saved device is gone
+    else throw err;
+  }
+  micNode = ac.createMediaStreamSource(micStream); micNode.connect(input); setMic(true); refreshDevices();
+}
 $('mic').onclick = async () => {
   await ac.resume();
-  if (micNode) {                                  // switch off
-    micNode.disconnect(); micStream.getTracks().forEach((t) => t.stop()); micNode = micStream = null;
-    setMic(false); return;
-  }
-  try {
-    micStream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false } });
-    micNode = ac.createMediaStreamSource(micStream); micNode.connect(input);
-    setMic(true); say('Наденьте наушники: без них микрофон и колонки дадут обратную связь.');
-  } catch (err) { say('Нет доступа к микрофону: ' + err.message + '. Нужен https и разрешение в браузере.'); }
+  if (micNode) { stopMic(); return; }
+  try { await startMic(); say('Наденьте наушники: без них микрофон и колонки дадут обратную связь.'); }
+  catch (err) { say('Нет доступа к микрофону: ' + err.message + '. Нужен https и разрешение в браузере.'); }
 };
+
+// ------------------------------------------------------------------ device choice
+const selIn = $('selIn'), selOut = $('selOut'), canSink = typeof ac.setSinkId === 'function';
+function fillSel(sel, list, cur, what) {
+  sel.textContent = '';
+  const add = (v, t) => { const o = document.createElement('option'); o.value = v; o.textContent = t; sel.appendChild(o); };
+  add('', 'По умолчанию');
+  list.forEach((d, n) => { if (d.deviceId && d.deviceId !== 'default') add(d.deviceId, d.label || what + ' ' + (n + 1)); });
+  sel.value = [...sel.options].some((o) => o.value === cur) ? cur : '';
+}
+async function refreshDevices() {
+  let ds = []; try { ds = await navigator.mediaDevices.enumerateDevices(); } catch (e) {}
+  fillSel(selIn, ds.filter((d) => d.kind === 'audioinput'), inId, 'Вход');
+  if (canSink) fillSel(selOut, ds.filter((d) => d.kind === 'audiooutput'), outId, 'Выход');
+  else { selOut.textContent = ''; const o = document.createElement('option'); o.textContent = 'не поддерживается этим браузером'; selOut.appendChild(o); selOut.disabled = true; }
+  $('hint').hidden = ds.some((d) => d.label);
+}
+async function applyOut() { if (!canSink) return; try { await ac.setSinkId(outId || ''); } catch (err) { say('Не удалось выбрать выход: ' + err.message); } }
+selIn.onchange = async () => { inId = selIn.value; store.set('radar-in', inId); if (micNode) { stopMic(); try { await startMic(); } catch (err) { say('Не удалось открыть вход: ' + err.message); } } };
+selOut.onchange = async () => { outId = selOut.value; store.set('radar-out', outId); await applyOut(); };
+$('cfg').onclick = (e) => { e.stopPropagation(); const p = $('panel'); p.hidden = !p.hidden; $('cfg').classList.toggle('on', !p.hidden); if (!p.hidden) { refreshDevices(); $('note').classList.remove('show'); } };
+document.addEventListener('pointerdown', (e) => { const p = $('panel'); if (!p.hidden && !p.contains(e.target) && !$('cfg').contains(e.target)) { p.hidden = true; $('cfg').classList.remove('on'); } });
+if (navigator.mediaDevices) navigator.mediaDevices.addEventListener?.('devicechange', refreshDevices);
+refreshDevices(); applyOut();
 $('click').onclick = async () => {
   $('click').classList.add('hit'); setTimeout(() => $('click').classList.remove('hit'), 150);              // a short noise burst: hear the room without a microphone
   await ac.resume();
@@ -80,6 +112,7 @@ function layout() {
   const t = document.querySelector('.tools'), dp = window.devicePixelRatio || 1;
   t.style.cssText = '';
   if (!mobile) { t.style.right = Math.max(8, w - (OX + (PW - 16) * K) / dp) + 'px'; t.style.top = (OY + 46 * K) / dp + 'px'; }
+  const pn = $('panel'); pn.style.cssText = ''; if (!mobile) { pn.style.right = t.style.right; pn.style.top = (OY + 46 * K) / dp + 56 + 'px'; }
   cachePlate();
 }
 function cachePlate() {

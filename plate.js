@@ -1,5 +1,6 @@
 // RADAR engineering plate on canvas 2D: a port of Source/Plate.cpp (same geometry, same text). Logical size 720 x 500.
 const PLATE_W = 720, PLATE_H = 500, GY = 226;
+const MOB_W = 340, MOB_H = 470, MOB_OX = 190;      // portrait layout: only Fig. 1 and Fig. 4, cropped around the dome
 const PAPER = '#ece6d2', INK = '#1d1b18', GREY = '#5f5a50', PALE = '#8f8878';
 const PI = Math.PI;
 const FONT = '"DejaVu Serif","Times New Roman",Georgia,serif';
@@ -9,7 +10,17 @@ function plateInfo(which) { return which ? { cx: 360, cy: 144, r: 66, gy: GY } :
 function hsh(i) { i = Math.imul(i >>> 0, 2654435761) >>> 0; i = (i ^ (i >>> 15)) >>> 0; i = Math.imul(i, 2246822519) >>> 0; return (i ^ (i >>> 13)) >>> 0; }
 function num(v) { const n = Math.round(v / 50) * 50; return n >= 1000 ? Math.floor(n / 1000) + ' ' + String(n % 1000).padStart(3, '0') : String(n); }
 
-function drawPlate(ctx, which) {
+// the sheet itself: paper, grain, darker edges (also used by the page to paper over the whole window)
+function drawPaper(ctx, W, H, grains) {
+  ctx.fillStyle = PAPER; ctx.fillRect(0, 0, W, H);
+  let seed = 77; const rnd = () => { seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0; return seed / 4294967296; };
+  const sz = Math.max(1.2, Math.sqrt(W * H / (PLATE_W * PLATE_H)) * 0.8);
+  for (let i = 0; i < grains; i++) { ctx.fillStyle = `rgba(107,93,58,${0.02 + rnd() * 0.05})`; ctx.fillRect(rnd() * W, rnd() * H, sz, sz); }
+  const vg = ctx.createRadialGradient(W / 2, H / 2, 0, W / 2, H / 2, Math.hypot(W, H) / 2);
+  vg.addColorStop(0, 'rgba(96,74,32,0)'); vg.addColorStop(1, 'rgba(96,74,32,0.19)'); ctx.fillStyle = vg; ctx.fillRect(0, 0, W, H);
+}
+
+function drawPlate(ctx, which, mobile = false, bg = true) {
   const naro = which === 1;
   const font = (size, style = '') => { ctx.font = `${style} ${size}px ${FONT}`.trim(); };
   const ln = (x1, y1, x2, y2, w = 0.8, c = INK) => { ctx.strokeStyle = c; ctx.lineWidth = w; ctx.beginPath(); ctx.moveTo(x1, y1); ctx.lineTo(x2, y2); ctx.stroke(); };
@@ -105,14 +116,12 @@ function drawPlate(ctx, which) {
   const DUB_CUT = GY - 10;                                       // where the Dubna sphere stands on its foundation ring
 
   // ---------------------------------------------------------------- page
-  ctx.fillStyle = PAPER; ctx.fillRect(0, 0, PLATE_W, PLATE_H);
-  let seed = 77; const rnd = () => { seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0; return seed / 4294967296; };
-  for (let i = 0; i < 2200; i++) { ctx.fillStyle = `rgba(107,93,58,${0.02 + rnd() * 0.05})`; ctx.fillRect(rnd() * PLATE_W, rnd() * PLATE_H, 1.2, 1.2); }
-  const vg = ctx.createRadialGradient(PLATE_W / 2, PLATE_H / 2, 0, PLATE_W / 2, PLATE_H / 2, Math.hypot(PLATE_W, PLATE_H) / 2);
-  vg.addColorStop(0, 'rgba(96,74,32,0)'); vg.addColorStop(1, 'rgba(96,74,32,0.19)'); ctx.fillStyle = vg; ctx.fillRect(0, 0, PLATE_W, PLATE_H);
+  const W = mobile ? MOB_W : PLATE_W, H = mobile ? MOB_H : PLATE_H;
+  if (bg) drawPaper(ctx, W, H, mobile ? 800 : 2200);
+  if (mobile) { ctx.save(); ctx.translate(-MOB_OX, 0); }
 
-  ctx.fillStyle = INK; font(11.5, 'italic'); ctx.textAlign = 'right';
-  ctx.fillText(naro ? 'Лист 2. (Наро-Фоминск.)' : 'Лист 1. (Дубна.)', PLATE_W - 16, 26);
+  if (!mobile) { ctx.fillStyle = INK; font(11.5, 'italic'); ctx.textAlign = 'right'; }
+  if (!mobile) ctx.fillText(naro ? 'Лист 2. (Наро-Фоминск.)' : 'Лист 1. (Дубна.)', PLATE_W - 16, 26);
 
   // ---------------------------------------------------------------- Fig. 1
   const D = plateInfo(which), cx = D.cx, cy = D.cy, R = D.r;
@@ -173,7 +182,7 @@ function drawPlate(ctx, which) {
 
   // ---------------------------------------------------------------- Fig. 2..6
   const cyr = 340;
-  { // Fig. 2: plan
+  if (!mobile) { // Fig. 2: plan
     const cx2 = 88, r = 41; figTitle(cx2, 270, 2);
     for (let k = 0; k < 12; k++) { const a = k * PI / 6; ln(cx2, cyr, cx2 + (r - 3) * Math.cos(a), cyr + (r - 3) * Math.sin(a), 0.4, PALE); }
     ctx.strokeStyle = PALE; ctx.lineWidth = 0.5; for (const rr of [13, 26]) { ctx.beginPath(); ctx.arc(cx2, cyr, rr, 0, 2 * PI); ctx.stroke(); }
@@ -186,7 +195,7 @@ function drawPlate(ctx, which) {
     dashdot(cx2 - 60, cyr, cx2 + 60, cyr); dashdot(cx2, cyr - 56, cx2, cyr + 56);
     ctx.fillStyle = INK; font(11, 'italic'); ctx.textAlign = 'center'; ctx.fillText('a', cx2 - 66, cyr - 6); ctx.fillText('b', cx2 + 66, cyr - 6);
   }
-  { // Fig. 3: section ab (the same truncated sphere as Fig. 1, on a smaller scale)
+  if (!mobile) { // Fig. 3: section ab (the same truncated sphere as Fig. 1, on a smaller scale)
     const cx3 = 224, R3 = 41, yb = cyr + 14; figTitle(cx3, 270, 3);
     const dN = (naro ? (170 - 6 - 144) / 66 : (DUB_CUT - 174) / 76) * R3;   // the centre sits dN above the cut plane
     const c3 = yb - dN;
@@ -219,7 +228,7 @@ function drawPlate(ctx, which) {
     dashdot(cx4, y0 - 82, cx4, y0 + 15);
     dimV(cx4 + 72, y0 - 14, y0, '60'); dimH(cx4 - 22, cx4 + 22, y0 + 22, '420');
   }
-  { // Fig. 5: a panel is a sector of the sphere: a trapezoid with arched sides; sandwich of two skins and a honeycomb core (the upper skin cut away)
+  if (!mobile) { // Fig. 5: a panel is a sector of the sphere: a trapezoid with arched sides; sandwich of two skins and a honeycomb core (the upper skin cut away)
     const cx5 = 496, topY = cyr - 26, botY = cyr + 26, tw = 16, bw = 36; figTitle(cx5, 270, 5);
     const P = new Path2D();
     P.moveTo(cx5 - tw, topY); P.quadraticCurveTo(cx5, topY - 4, cx5 + tw, topY);
@@ -238,7 +247,7 @@ function drawPlate(ctx, which) {
     dashdot(cx5, topY - 10, cx5, botY + 12);
     dimH(cx5 - bw, cx5 + bw, botY + 14, '1 800'); dimV(cx5 + 54, topY, botY, '3 200');
   }
-  { // Fig. 6: fence post (Naro-Fominsk) / footing of the sphere (Dubna)
+  if (!mobile) { // Fig. 6: fence post (Naro-Fominsk) / footing of the sphere (Dubna)
     const cx6 = 632, gy = cyr + 18; figTitle(cx6, 270, 6);
     if (naro) {
       ln(cx6 - 46, gy, cx6 + 46, gy, 1.4);
@@ -265,14 +274,25 @@ function drawPlate(ctx, which) {
     }
   }
 
+  if (mobile) ctx.restore();
   // ---------------------------------------------------------------- caption
   const cap = naro
     ? 'Фиг. 1 — продольный разрез купола на здании; 2 — вид сверху с кольцом фланца; 3 — сечение по ab; 4 — узел крепления купола к фланцу (увеличено); 5 — сотовая панель оболочки; 6 — ограждение.'
     : 'Фиг. 1 — продольный разрез шара на фундаментном кольце; 2 — вид сверху; 3 — сечение по ab; 4 — узел крепления оболочки к кольцу (увеличено); 5 — сотовая панель оболочки; 6 — фундаментное кольцо.';
+  const wrap = (txt, maxW, y, lh) => {
+    const words = txt.split(' '); let line = '';
+    for (const wd of words) { const t = line ? line + ' ' + wd : wd; if (ctx.measureText(t).width > maxW && line) { ctx.fillText(line, W / 2, y); y += lh; line = wd; } else line = t; }
+    ctx.fillText(line, W / 2, y);
+  };
+  const ttl = 'Свёрточный ревербератор на основе импульсной характеристики системы ПРО А-35.';
+  if (mobile) {
+    ctx.fillStyle = GREY; font(10.5, 'italic'); ctx.textAlign = 'center'; ctx.fillText(naro ? 'Лист 2. (Наро-Фоминск.)' : 'Лист 1. (Дубна.)', W / 2, 424);
+    ctx.fillStyle = INK; font(13, 'bold italic'); wrap(ttl, W - 36, 444, 17); return;
+  }
   ctx.fillStyle = GREY; font(10.5); ctx.textAlign = 'center';
   { const maxW = PLATE_W - 90, words = cap.split(' '); let line = '', y = 414;
     for (const wd of words) { const t = line ? line + ' ' + wd : wd; if (ctx.measureText(t).width > maxW && line) { ctx.fillText(line, PLATE_W / 2, y); y += 14; line = wd; } else line = t; }
     ctx.fillText(line, PLATE_W / 2, y); }
   ctx.fillStyle = INK;
-  font(13.5, 'bold italic'); ctx.fillText('Свёрточный ревербератор на основе импульсной характеристики системы ПРО А-35.', PLATE_W / 2, 474);
+  font(13.5, 'bold italic'); ctx.fillText(ttl, PLATE_W / 2, 474);
 }

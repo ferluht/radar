@@ -125,7 +125,7 @@ function drawPlate(ctx, which, mobile = false, bg = true) {
 
   // ---------------------------------------------------------------- Fig. 1
   const D = plateInfo(which), cx = D.cx, cy = D.cy, R = D.r;
-  figTitle(360, 38, 1);
+  if (!mobile) figTitle(80, 44, 1);
   if (naro) { forest(24, 206, 3, 1, 38, 64, PALE); forest(500, 696, 9, 1, 38, 64, PALE); } else forest(24, 696, 5, 1.3, 40, 74, PALE);
   const gb = naro ? 244 : 250;
   hatch(rectP(22, GY, 676, gb - GY), [22, GY, 676, gb - GY], 4, 0.5, PALE);

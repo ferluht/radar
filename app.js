@@ -108,19 +108,20 @@ function frame() {
   for (const r of rings) if (r.alive) { g.strokeStyle = `rgba(29,27,24,${r.life * 0.7})`; g.beginPath(); g.arc(D.cx, D.cy, r.r, 0, 2 * Math.PI); g.stroke(); }
   g.restore(); g.setLineDash([]);
 
-  // selector, top left
-  let x = 16; g.font = `bold 19px ${FONT}`; g.textAlign = 'left';
+  // header, top centre: the name with the red star, and under it the two sites, the chosen one underlined
+  const mid = PW / 2; g.textAlign = 'left'; g.fillStyle = INK; g.font = `bold 25px ${FONT}`;
+  const tw = g.measureText('RADAR').width, gx = mid - (tw + 28) / 2;
+  g.fillText('RADAR', gx, 25);
+  { const cx = gx + tw + 17, cy = 16; g.fillStyle = '#c8372d'; g.beginPath();
+    for (let k = 0; k < 10; k++) { const an = -Math.PI / 2 + k * Math.PI / 5, rr = k % 2 ? 4 : 8.5; g[k ? 'lineTo' : 'moveTo'](cx + rr * Math.cos(an), cy + rr * Math.sin(an)); }
+    g.closePath(); g.fill(); }
+  g.font = `bold 15px ${FONT}`;
+  const ws = NAMES.map((n) => g.measureText(n).width), gap = 26; let x = mid - (ws[0] + ws[1] + gap) / 2;
   for (let i = 0; i < 2; i++) {
-    const w = g.measureText(NAMES[i]).width + 6;
-    nameRect[i] = [x - 4, 8, w + 8, 28];
-    g.fillStyle = i === which ? INK : PALE; g.fillText(NAMES[i], x, 28);
-    if (i === which) {
-      g.fillRect(x, 32, w, 1.4);
-      const cx = x + w + 10, cy = 21; g.fillStyle = '#c8372d'; g.beginPath();
-      for (let k = 0; k < 10; k++) { const a = -Math.PI / 2 + k * Math.PI / 5, rr = k % 2 ? 3.6 : 7; g[k ? 'lineTo' : 'moveTo'](cx + rr * Math.cos(a), cy + rr * Math.sin(a)); }
-      g.closePath(); g.fill();
-    }
-    x += w + 34;
+    nameRect[i] = [x - 8, 30, ws[i] + 16, 20];
+    g.fillStyle = i === which ? INK : PALE; g.fillText(NAMES[i], x, 43);
+    if (i === which) g.fillRect(x, 46, ws[i], 1.4);
+    x += ws[i] + gap;
   }
   requestAnimationFrame(frame);
 }

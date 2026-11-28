@@ -1,6 +1,6 @@
 // RADAR engineering plate on canvas 2D: a port of Source/Plate.cpp (same geometry, same text). Logical size 720 x 500.
 const PLATE_W = 720, PLATE_H = 500, GY = 226;
-const MOB_W = 340, MOB_H = 470, MOB_OX = 190;      // portrait layout: only Fig. 1 and Fig. 4, cropped around the dome
+const MOB_W = 340, MOB_H = 372, MOB_OX = 190;      // portrait layout: only Fig. 1 (the sphere), cropped around the dome
 const PAPER = '#ece6d2', INK = '#1d1b18', GREY = '#5f5a50', PALE = '#8f8878';
 const PI = Math.PI;
 const FONT = '"DejaVu Serif","Times New Roman",Georgia,serif';
@@ -207,7 +207,7 @@ function drawPlate(ctx, which, mobile = false, bg = true) {
     ctx.fillStyle = INK; font(11, 'italic'); ctx.textAlign = 'center';
     ctx.fillText('a', cx3 - R3 - 17, yb + 9); ctx.fillText('b', cx3 + R3 + 17, yb + 9);
   }
-  { // Fig. 4: joint of the shell with its ring (enlarged)
+  if (!mobile) { // Fig. 4: joint of the shell with its ring (enlarged)
     const cx4 = 360, y0 = cyr + 26; figTitle(cx4, 270, 4);
     cutRect(cx4 - 58, y0 - 14, 116, 14, 2.8);                       // concrete ring beam
     cutRect(cx4 - 34, y0 - 20, 68, 6, 2.2);                         // ring flange
@@ -286,8 +286,8 @@ function drawPlate(ctx, which, mobile = false, bg = true) {
   };
   const ttl = 'Свёрточный ревербератор на основе импульсной характеристики системы ПРО А-35.';
   if (mobile) {
-    ctx.fillStyle = GREY; font(10.5, 'italic'); ctx.textAlign = 'center'; ctx.fillText(naro ? 'Лист 2. (Наро-Фоминск.)' : 'Лист 1. (Дубна.)', W / 2, 424);
-    ctx.fillStyle = INK; font(13, 'bold italic'); wrap(ttl, W - 36, 444, 17); return;
+    ctx.fillStyle = GREY; font(10.5, 'italic'); ctx.textAlign = 'center'; ctx.fillText(naro ? 'Лист 2. (Наро-Фоминск.)' : 'Лист 1. (Дубна.)', W / 2, 300);
+    ctx.fillStyle = INK; font(13, 'bold italic'); wrap(ttl, W - 36, 322, 17); return;
   }
   ctx.fillStyle = GREY; font(10.5); ctx.textAlign = 'center';
   { const maxW = PLATE_W - 90, words = cap.split(' '); let line = '', y = 414;

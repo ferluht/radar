@@ -7,7 +7,8 @@ const PAPER = '#ece6d2', INK = '#1d1b18', GREY = '#5f5a50', PALE = '#8f8878';
 const PI = Math.PI;
 const FONT = '"DejaVu Serif","Times New Roman",Georgia,serif';
 
-function plateInfo(which) { return which ? { cx: 360, cy: 144, r: 66, gy: GY } : { cx: 360, cy: 174, r: 76, gy: GY }; }
+// ri: inner radius of the shell; cut: the horizontal plane where the sphere is truncated (roof of the hall / foundation ring)
+function plateInfo(which) { return which ? { cx: 360, cy: 144, r: 66, ri: 62.6, cut: 164, gy: GY } : { cx: 360, cy: 174, r: 76, ri: 72.6, cut: GY - 10, gy: GY }; }
 
 function hsh(i) { i = Math.imul(i >>> 0, 2654435761) >>> 0; i = (i ^ (i >>> 15)) >>> 0; i = Math.imul(i, 2246822519) >>> 0; return (i ^ (i >>> 13)) >>> 0; }
 function num(v) { const n = Math.round(v / 50) * 50; return n >= 1000 ? Math.floor(n / 1000) + ' ' + String(n % 1000).padStart(3, '0') : String(n); }

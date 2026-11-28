@@ -122,7 +122,8 @@ function cachePlate() {
 }
 window.addEventListener('resize', layout);
 
-const rings = Array.from({ length: 6 }, () => ({ alive: false, r: 0, life: 0 })); let ringCd = 0;
+const rings = Array.from({ length: 8 }, () => ({ alive: false, s: 0 }));   // s: distance the wave has travelled inside the sphere
+let ringCd = 0;
 const buf = new Float32Array(1024);
 const nameRect = [null, null];
 
@@ -131,14 +132,18 @@ function frame() {
   let pk = 0; for (let i = 0; i < buf.length; i++) pk = Math.max(pk, Math.abs(buf[i]));
   const D = plateInfo(which);
   if (ringCd > 0) ringCd--;
-  if (pk > 0.04 && ringCd === 0) { const r = rings.find((q) => !q.alive); if (r) { r.alive = true; r.r = D.r + 6; r.life = 1; ringCd = 20; } }
-  for (const r of rings) if (r.alive) { r.r += 1; r.life -= 1 / 90; if (r.life <= 0 || r.r > 200) r.alive = false; }
+  if (pk > 0.04 && ringCd === 0) { const r = rings.find((q) => !q.alive); if (r) { r.alive = true; r.s = 0; ringCd = 20; } }
+  for (const r of rings) if (r.alive) { r.s += 1.3; if (r.s > 4.6 * D.ri) r.alive = false; }               // dies after ~4 reflections
 
   g.setTransform(1, 0, 0, 1, 0, 0); g.drawImage(plateCv, 0, 0);
   g.setTransform(K, 0, 0, K, OX, OY);
-  g.save(); g.translate(CX, 0); g.beginPath(); g.rect(22, 56, PLATE_W - 44, D.gy - 56); g.clip();           // sound rings, dashed, above the ground only
+  g.save(); g.translate(CX, 0); g.beginPath(); g.rect(0, 0, PLATE_W, D.cut); g.clip(); g.beginPath(); g.arc(D.cx, D.cy, D.ri - 0.6, 0, 2 * Math.PI); g.clip();   // waves live inside the shell only
   g.lineWidth = 1.1; g.setLineDash([6, 4]);
-  for (const r of rings) if (r.alive) { g.strokeStyle = `rgba(29,27,24,${r.life * 0.7})`; g.beginPath(); g.arc(D.cx, D.cy, r.r, 0, 2 * Math.PI); g.stroke(); }
+  for (const r of rings) if (r.alive) {
+    const p = r.s % (2 * D.ri), rad = p < D.ri ? p : 2 * D.ri - p;                 // out to the wall, back to the centre, out again
+    const al = 0.8 * Math.exp(-0.7 * r.s / D.ri);                                  // each wall hit halves the amplitude
+    g.strokeStyle = `rgba(29,27,24,${al})`; g.beginPath(); g.arc(D.cx, D.cy, Math.max(rad, 0.5), 0, 2 * Math.PI); g.stroke();
+  }
   g.restore(); g.setLineDash([]);
 
   // header, top centre: the name with the red star, and under it the two sites, the chosen one underlined

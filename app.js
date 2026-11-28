@@ -111,8 +111,9 @@ function layout() {
   K = k * dpr; OX = (canvas.width - PW * K) / 2; OY = ((mobile ? availH * dpr : canvas.height) - PH * K) / 2;
   const t = document.querySelector('.tools'), dp = window.devicePixelRatio || 1;
   t.style.cssText = '';
+  if (mobile) { const textEnd = (OY + 360 * K) / dp, mid = (textEnd + h) / 2; t.style.bottom = 'auto'; t.style.top = mid - 23 + 'px'; }   // midway between the end of the text and the bottom edge
   if (!mobile) { t.style.right = Math.max(8, w - (OX + (PW - 16) * K) / dp) + 'px'; t.style.top = (OY + 46 * K) / dp + 'px'; }
-  const pn = $('panel'); pn.style.cssText = ''; if (!mobile) { pn.style.right = t.style.right; pn.style.top = (OY + 46 * K) / dp + 56 + 'px'; }
+  const pn = $('panel'); pn.style.cssText = ''; if (mobile) { pn.style.bottom = (h - parseFloat(t.style.top) + 10) + 'px'; } if (!mobile) { pn.style.right = t.style.right; pn.style.top = (OY + 46 * K) / dp + 56 + 'px'; }
   cachePlate();
 }
 function cachePlate() {

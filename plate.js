@@ -162,11 +162,11 @@ function drawPlate(ctx, which, mobile = false, bg = true) {
     }
     cutRect(cx - ai + 5, GY, 2 * (ai - 5), 5, 2.4);                // floor slab between the footings
   }
-  dashdot(cx, 66, cx, naro ? 252 : 258);
+  dashdot(cx, 70, cx, naro ? 252 : 258);
   const scale = naro ? 30000 / (2 * R) : 18000 / (2 * R);
   const xl = cx - R, xr = cx + R;
-  ln(xl, cy, xl, 63, 0.5, PALE); ln(xr, cy, xr, 63, 0.5, PALE);
-  dimH(xl, xr, 66, num(2 * R * scale));
+  ln(xl, cy, xl, 70, 0.5, PALE); ln(xr, cy, xr, 70, 0.5, PALE);
+  dimH(xl, xr, 73, num(2 * R * scale));
   const topY = cy - R;
   ln(cx + 10, topY, 524, topY, 0.5, PALE);
   dimV(520, topY, GY, num((GY - topY) * scale));

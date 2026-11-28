@@ -112,15 +112,15 @@ function frame() {
   const mid = PW / 2; g.textAlign = 'left'; g.fillStyle = INK; g.font = `bold 25px ${FONT}`;
   const tw = g.measureText('RADAR').width, gx = mid - (tw + 28) / 2;
   g.fillText('RADAR', gx, 25);
-  { const cx = gx + tw + 17, cy = 16; g.fillStyle = '#c8372d'; g.beginPath();
+  { const cx = gx + tw + 17, cy = 17; g.fillStyle = '#c8372d'; g.beginPath();
     for (let k = 0; k < 10; k++) { const an = -Math.PI / 2 + k * Math.PI / 5, rr = k % 2 ? 4 : 8.5; g[k ? 'lineTo' : 'moveTo'](cx + rr * Math.cos(an), cy + rr * Math.sin(an)); }
     g.closePath(); g.fill(); }
   g.font = `bold 15px ${FONT}`;
   const ws = NAMES.map((n) => g.measureText(n).width), gap = 26; let x = mid - (ws[0] + ws[1] + gap) / 2;
   for (let i = 0; i < 2; i++) {
-    nameRect[i] = [x - 8, 30, ws[i] + 16, 20];
-    g.fillStyle = i === which ? INK : PALE; g.fillText(NAMES[i], x, 43);
-    if (i === which) g.fillRect(x, 46, ws[i], 1.4);
+    nameRect[i] = [x - 8, 34, ws[i] + 16, 24];
+    g.fillStyle = i === which ? INK : PALE; g.fillText(NAMES[i], x, 52);
+    if (i === which) g.fillRect(x, 56, ws[i], 1.4);
     x += ws[i] + gap;
   }
   requestAnimationFrame(frame);
